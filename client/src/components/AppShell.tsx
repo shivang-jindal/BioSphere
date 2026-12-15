@@ -115,19 +115,19 @@ export function AppShell() {
 
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface-sunken/95 backdrop-blur lg:flex',
+          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface-sunken lg:flex',
           collapsed ? 'w-[76px]' : 'w-64'
         )}
       >
         <div className={cx('flex h-16 items-center gap-2.5 border-b border-line px-4', collapsed && 'justify-center px-2')}>
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_0_24px_-4px_var(--color-brand-500)]">
-            <Leaf className="h-5 w-5 text-[#04140d]" />
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500">
+            <Leaf className="h-5 w-5 text-ink-on-accent" />
             <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-300 ring-2 ring-surface-sunken" />
           </div>
           {!collapsed ? (
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight text-ink">{PRODUCT.name}</p>
-              <p className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">{PRODUCT.engineLabel}</p>
+              <p className="truncate font-mono text-3xs uppercase tracking-[0.16em] text-ink-faint">{PRODUCT.engineLabel}</p>
             </div>
           ) : null}
         </div>
@@ -167,10 +167,10 @@ export function AppShell() {
           <div className="border-t border-line p-3">
             <div className="rounded-xl border border-line bg-surface p-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Engine</span>
+                <span className="text-3xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Engine</span>
                 <span
                   className={cx(
-                    'inline-flex items-center gap-1 text-[10px] font-semibold',
+                    'inline-flex items-center gap-1 text-3xs font-semibold',
                     online ? 'text-emerald-300' : 'text-amber-300'
                   )}
                 >
@@ -178,10 +178,10 @@ export function AppShell() {
                   {online ? 'online' : 'offline'}
                 </span>
               </div>
-              <p className="mt-2 font-mono text-[11px] text-ink-muted">
+              <p className="mt-2 font-mono text-2xs text-ink-muted">
                 {version.data ? `${version.data.name} v${version.data.version}` : 'waiting for api…'}
               </p>
-              <p className="mt-0.5 font-mono text-[10px] text-ink-faint">deterministic · saved on this server</p>
+              <p className="mt-0.5 font-mono text-3xs text-ink-faint">deterministic · saved on this server</p>
             </div>
           </div>
         ) : null}
@@ -209,7 +209,7 @@ export function AppShell() {
       </aside>
 
       <div className={cx('flex min-h-screen flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[76px]' : 'lg:pl-64')}>
-        <header className="sticky top-0 z-30 border-b border-line bg-surface-sunken/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-line bg-surface-sunken">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
             <button
               type="button"
@@ -223,10 +223,10 @@ export function AppShell() {
             </button>
 
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-faint">
+              <p className="text-3xs font-semibold uppercase tracking-[0.16em] text-ink-faint">
                 {PRODUCT.tagline.split('—')[0]?.trim()}
               </p>
-              <h1 className="truncate text-sm font-semibold text-ink">{pageTitle}</h1>
+              <p className="truncate text-sm font-semibold text-ink">{pageTitle}</p>
             </div>
 
             <div className="ml-auto flex items-center gap-2">
@@ -238,7 +238,7 @@ export function AppShell() {
               >
                 <Command className="h-3.5 w-3.5" />
                 <span>Jump to…</span>
-                <kbd className="ml-2 rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">
+                <kbd className="ml-2 rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-mono text-3xs text-ink-faint">
                   Ctrl K
                 </kbd>
               </button>
@@ -260,7 +260,7 @@ export function AppShell() {
                     onClick={() => setDensity(mode)}
                     aria-pressed={density === mode}
                     className={cx(
-                      'rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide transition-colors',
+                      'rounded-md px-2 py-1 text-3xs font-semibold uppercase tracking-wide transition-colors',
                       density === mode ? 'bg-brand-500/15 text-brand-200' : 'text-ink-faint hover:text-ink'
                     )}
                   >
@@ -271,7 +271,7 @@ export function AppShell() {
 
               <span
                 className={cx(
-                  'hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide sm:inline-flex',
+                  'hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-3xs font-semibold uppercase tracking-wide sm:inline-flex',
                   online
                     ? 'border-emerald-400/25 bg-emerald-400/5 text-emerald-200'
                     : 'border-amber-400/25 bg-amber-400/5 text-amber-200'
@@ -279,7 +279,7 @@ export function AppShell() {
                 title={online ? 'API reachable' : 'API not reachable'}
               >
                 <Activity className="h-3 w-3" />
-                {online ? 'linked' : 'demo'}
+                {online ? 'online' : 'offline'}
               </span>
             </div>
           </div>
@@ -291,7 +291,7 @@ export function AppShell() {
           </div>
         </main>
 
-        <footer className="border-t border-line px-4 py-4 text-[11px] text-ink-faint sm:px-6">
+        <footer className="border-t border-line px-4 py-4 text-2xs text-ink-faint sm:px-6">
           <div className="mx-auto flex max-w-[1440px] flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <span>
               {PRODUCT.name} · {PRODUCT.tagline}
@@ -302,10 +302,10 @@ export function AppShell() {
       </div>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button
             type="button"
-            className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-scrim"
             aria-label="Close navigation"
             onClick={() => setMobileOpen(false)}
           />
@@ -313,11 +313,11 @@ export function AppShell() {
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500">
-                  <Leaf className="h-4 w-4 text-[#04140d]" />
+                  <Leaf className="h-4 w-4 text-ink-on-accent" />
                 </div>
                 <span className="text-sm font-semibold">{PRODUCT.name}</span>
               </div>
-              <button type="button" onClick={() => setMobileOpen(false)} className="btn btn-ghost px-2" aria-label="Close navigation">
+              <button type="button" onClick={() => setMobileOpen(false)} className="btn btn-ghost px-2" aria-label="Close navigation" autoFocus>
                 <X className="h-4 w-4" />
               </button>
             </div>

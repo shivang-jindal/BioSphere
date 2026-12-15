@@ -27,6 +27,7 @@ import { useToast } from '../components/Toast';
 import { ErrorNote, Panel, SectionHeading, Spinner, StatCard, StatusBadge } from '../components/ui';
 import { apiGet, buildQuery } from '../lib/api';
 import { cx, formatNumber } from '../lib/format';
+import { riskScoreFor } from '../lib/generate';
 import type { AnalyticsSummary, CatalogResponse, PriorityReport, ShareLinkPayload } from '../lib/types';
 import { useAppStore } from '../store/appStore';
 
@@ -96,7 +97,6 @@ export function OverviewPage() {
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-7">
         <div className="pointer-events-none absolute inset-0 grid-lines opacity-40" />
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand-400/10 blur-3xl" />
         <div className="relative grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -108,9 +108,7 @@ export function OverviewPage() {
             </div>
             <h1 className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
               {PRODUCT.heroTitle}
-              <span className="block bg-gradient-to-r from-brand-200 via-emerald-200 to-lime-300 bg-clip-text text-transparent">
-                {PRODUCT.heroAccent}
-              </span>
+              <span className="block text-brand-200">{PRODUCT.heroAccent}</span>
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-muted">{PRODUCT.heroBody}</p>
             <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -138,14 +136,14 @@ export function OverviewPage() {
                 { label: 'API surface', value: '/api/v1', hint: 'Zod-validated' }
               ].map((item) => (
                 <div key={item.label} className="rounded-xl border border-line bg-surface-sunken/70 p-3">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-ink-faint">{item.label}</p>
+                  <p className="text-3xs font-semibold uppercase tracking-[0.16em] text-ink-faint">{item.label}</p>
                   <p className="mt-1 font-mono text-sm font-semibold text-brand-200">{item.value}</p>
-                  <p className="text-[10px] text-ink-faint">{item.hint}</p>
+                  <p className="text-3xs text-ink-faint">{item.hint}</p>
                 </div>
               ))}
             </div>
             <div className="mt-2 flex items-center justify-between rounded-xl border border-line bg-surface-sunken/70 px-3 py-2">
-              <span className="text-[10px] uppercase tracking-[0.16em] text-ink-faint">risk curve</span>
+              <span className="text-3xs uppercase tracking-[0.16em] text-ink-faint">risk curve</span>
               <div className="w-32">
                 <Sparkline values={riskHistory.length > 1 ? riskHistory : [20, 40, 30, 60, 48, 72]} height={30} label="Portfolio risk curve" />
               </div>
@@ -217,7 +215,7 @@ export function OverviewPage() {
               return (
                 <li key={item.id} className="rounded-xl border border-line bg-surface-sunken/50 p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="font-mono text-2xs text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
                     <button
                       type="button"
                       onClick={() => navigate(`/catalog?entity=${encodeURIComponent(item.id)}`)}
@@ -229,7 +227,7 @@ export function OverviewPage() {
                     <span className="chip">{item.category}</span>
                     <span className="ml-auto flex items-baseline gap-1 font-mono text-sm font-semibold text-brand-200">
                       {item.priorityScore}
-                      <span className="text-[9px] font-normal uppercase tracking-wider text-ink-faint">triage</span>
+                      <span className="text-3xs font-normal uppercase tracking-wider text-ink-faint">triage</span>
                     </span>
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/5">
@@ -243,7 +241,7 @@ export function OverviewPage() {
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {item.drivers.map((driver) => (
-                      <span key={driver} className="chip text-[10px]">
+                      <span key={driver} className="chip text-3xs">
                         {driver}
                       </span>
                     ))}
@@ -253,7 +251,7 @@ export function OverviewPage() {
                         setSimulationPrefill({ action: item.actionId, targetId: item.id });
                         navigate('/simulator');
                       }}
-                      className="btn btn-ghost ml-auto px-2 text-[10px]"
+                      className="btn btn-ghost ml-auto px-2 text-3xs"
                       aria-label={`Simulate ${action?.label ?? 'intervention'} on ${item.name}`}
                     >
                       <FlaskConical className="h-3 w-3" />
@@ -287,11 +285,11 @@ export function OverviewPage() {
                     onClick={() => navigate(`/catalog?entity=${encodeURIComponent(item.id)}`)}
                     className="group flex w-full items-center gap-3 rounded-xl border border-line bg-surface-sunken/50 px-3 py-2.5 text-left transition-colors hover:border-brand-400/40"
                   >
-                    <span className="w-5 font-mono text-[11px] text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="w-5 font-mono text-2xs text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="truncate text-sm font-semibold text-ink">{item.name}</span>
-                        <span className="text-[10px] text-ink-faint">{item.category}</span>
+                        <span className="text-3xs text-ink-faint">{item.category}</span>
                       </span>
                       <span className="mt-1 flex items-center gap-2">
                         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/5">
@@ -300,7 +298,7 @@ export function OverviewPage() {
                             style={{ width: `${item.risk}%` }}
                           />
                         </span>
-                        <span className="w-8 text-right font-mono text-[11px] text-ink-muted">{Math.round(item.risk)}</span>
+                        <span className="w-8 text-right font-mono text-2xs text-ink-muted">{Math.round(item.risk)}</span>
                       </span>
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-brand-300" />
@@ -318,13 +316,13 @@ export function OverviewPage() {
             <ul className="space-y-2.5">
               {categoryRows.map(([category, count]) => (
                 <li key={category}>
-                  <div className="mb-1 flex items-center justify-between text-[11px]">
+                  <div className="mb-1 flex items-center justify-between text-2xs">
                     <span className="text-ink-muted">{category}</span>
                     <span className="font-mono text-ink-faint">{count}</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-300"
+                      className="h-full rounded-full bg-brand-400"
                       style={{ width: `${(count / Math.max(1, summary.total)) * 100}%` }}
                     />
                   </div>
@@ -334,7 +332,7 @@ export function OverviewPage() {
           ) : (
             <Spinner />
           )}
-          <div className="mt-4 rounded-lg border border-line bg-surface-sunken/60 p-2.5 text-[11px] text-ink-muted">
+          <div className="mt-4 rounded-lg border border-line bg-surface-sunken/60 p-2.5 text-2xs text-ink-muted">
             <span className="font-semibold text-ink">{formatNumber(summary?.total ?? 0)}</span> {PRODUCT.entityLabel} ·{' '}
             <span className="font-semibold text-ink">{METRICS.length}</span> comparable metrics ·{' '}
             <span className="font-semibold text-ink">{ACTIONS.length}</span> interventions
@@ -347,6 +345,7 @@ export function OverviewPage() {
           eyebrow="Catalogue signal"
           title={`Risk-ranked ${PRODUCT.entityLabel} to inspect`}
           description={`Open a dossier for metrics, history, seed fingerprint, and related ${PRODUCT.entityLabel}.`}
+          level={2}
           actions={
             <Link to="/catalog" className="btn text-xs">
               All {PRODUCT.entityLabel}
@@ -368,7 +367,7 @@ export function OverviewPage() {
               <WorldCard
                 key={entity.id}
                 entity={entity}
-                risk={summary?.topRisks.find((item) => item.id === entity.id)?.risk ?? 30}
+                risk={riskScoreFor(entity)}
                 density={density}
                 favorite={favoriteIds.includes(entity.id)}
                 compared={false}
@@ -392,15 +391,15 @@ export function OverviewPage() {
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-brand-400/25 bg-brand-400/10 text-brand-300">
                     <Icon className="h-3.5 w-3.5" />
                   </span>
-                  <span className="font-mono text-[10px] text-ink-faint">0{index + 1}</span>
+                  <span className="font-mono text-3xs text-ink-faint">0{index + 1}</span>
                 </div>
                 <p className="mt-2 text-xs font-semibold text-ink">{step.title}</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-ink-muted">{step.body}</p>
+                <p className="mt-0.5 text-2xs leading-relaxed text-ink-muted">{step.body}</p>
               </li>
             );
           })}
         </ol>
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3 text-[11px] text-ink-muted">
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3 text-2xs text-ink-muted">
           <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-300" />
           The catalogue is in-memory and versioned in source. Fork the repository to add {PRODUCT.entityLabel} without
           changing the engine, or call the API headlessly from your own pipeline.

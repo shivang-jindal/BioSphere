@@ -6,7 +6,7 @@ import { BASIS_OF_RECORD_OPTIONS } from '@biosphere/shared';
 
 import { apiGet, apiPost } from '../lib/api';
 import { downloadCsv, downloadJson } from '../lib/format';
-import { ErrorNote, Panel, SectionHeading, StatCard } from '../components/ui';
+import { ErrorNote, EmptyState, Panel, SectionHeading, StatCard } from '../components/ui';
 
 type Project = { id: string; name: string };
 type Facet = { label: string; count: number };
@@ -88,12 +88,12 @@ function FacetList({ title, facets, empty }: { title: string; facets: Facet[]; e
   const max = Math.max(1, ...facets.map((facet) => facet.count));
   return (
     <div className="rounded-xl border border-line bg-surface-sunken/40 p-4">
-      <p className="text-[10px] uppercase tracking-wider text-ink-faint">{title}</p>
+      <p className="text-3xs uppercase tracking-wider text-ink-faint">{title}</p>
       {facets.length ? (
         <ul className="mt-3 space-y-2">
           {facets.map((facet) => (
             <li key={facet.label}>
-              <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+              <div className="mb-1 flex items-center justify-between gap-2 text-2xs">
                 <span className="truncate text-ink-muted" title={facet.label}>{facet.label}</span>
                 <span className="font-mono text-ink-faint">{facet.count}</span>
               </div>
@@ -142,6 +142,28 @@ export function ObservationsPage() {
   const years = result?.summary.years ?? [];
   const maxYear = Math.max(1, ...years.map((entry) => entry.count));
 
+  const latitudeError =
+    form.minLatitude !== '' &&
+    form.maxLatitude !== '' &&
+    Number.isFinite(Number(form.minLatitude)) &&
+    Number.isFinite(Number(form.maxLatitude)) &&
+    Number(form.minLatitude) > Number(form.maxLatitude)
+      ? 'Minimum latitude must not exceed maximum latitude.'
+      : '';
+  const longitudeError =
+    form.minLongitude !== '' &&
+    form.maxLongitude !== '' &&
+    Number.isFinite(Number(form.minLongitude)) &&
+    Number.isFinite(Number(form.maxLongitude)) &&
+    Number(form.minLongitude) > Number(form.maxLongitude)
+      ? 'Minimum longitude must not exceed maximum longitude.'
+      : '';
+  const yearError =
+    form.yearFrom && form.yearTo && Number(form.yearFrom) > Number(form.yearTo)
+      ? 'Year from must not be later than year to.'
+      : '';
+  const formError = latitudeError || longitudeError || yearError;
+
   return (
     <div className="space-y-5">
       <SectionHeading
@@ -159,8 +181,9 @@ export function ObservationsPage() {
           <label className="label">Year from<input className="input mt-1" type="number" min="1800" max={new Date().getFullYear()} value={form.yearFrom} onChange={(event) => update('yearFrom', event.target.value)} placeholder="Any" /></label>
           <label className="label">Year to<input className="input mt-1" type="number" min="1800" max={new Date().getFullYear()} value={form.yearTo} onChange={(event) => update('yearTo', event.target.value)} placeholder="Any" /></label>
           <label className="label">Record basis<select className="input mt-1" value={form.basisOfRecord} onChange={(event) => update('basisOfRecord', event.target.value)}><option value="">Any basis</option>{BASIS_OF_RECORD_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-          <label className="label sm:col-span-2">Save in field plan<select className="input mt-1" value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">Do not save</option>{projects.data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
-          <div className="flex items-end"><button className="btn btn-primary w-full" disabled={search.isPending}><Search className="h-4 w-4" />{search.isPending ? 'Searching GBIF…' : 'Search occurrence records'}</button></div>
+          <label className="label sm:col-span-2">Save in field plan<select className="input mt-1" value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">Do not save</option>{projects.data?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select>{projects.isPending ? <span className="mt-1 block text-3xs normal-case tracking-normal text-ink-faint">Loading field plans…</span> : projects.isError ? <span className="mt-1 block text-3xs normal-case tracking-normal text-amber-200">Field plans unavailable; the search will run without saving.</span> : null}</label>
+          <div className="flex items-end"><button className="btn btn-primary w-full" disabled={search.isPending || Boolean(formError)}><Search className="h-4 w-4" />{search.isPending ? 'Searching GBIF…' : 'Search occurrence records'}</button></div>
+          {formError ? <p className="text-xs text-rose-200 sm:col-span-2" role="alert">{formError}</p> : null}
         </form>
       </Panel>
 
@@ -185,55 +208,53 @@ export function ObservationsPage() {
             }
           >
             <div className="grid gap-4 xl:grid-cols-[1.4fr_.6fr]">
-              <div className="overflow-hidden rounded-xl border border-emerald-200/15 bg-[#071711] p-2">
+              <div className="overflow-hidden rounded-xl border border-brand-400/20 bg-surface-sunken p-2">
                 <svg role="img" aria-label={`Plot of ${result.returned} occurrence record coordinates within the search bounds`} viewBox="0 0 1000 470" className="w-full">
                   <defs>
-                    <pattern id="field-grid" width="50" height="47" patternUnits="userSpaceOnUse"><path d="M 50 0 L 0 0 0 47" fill="none" stroke="rgba(167,243,208,.12)" strokeWidth="1" /></pattern>
-                    <radialGradient id="field-glow"><stop stopColor="#34d399" stopOpacity=".22" /><stop offset="1" stopColor="#34d399" stopOpacity="0" /></radialGradient>
+                    <pattern id="field-grid" width="50" height="47" patternUnits="userSpaceOnUse"><path d="M 50 0 L 0 0 0 47" fill="none" stroke="var(--color-brand-300)" strokeOpacity=".12" strokeWidth="1" /></pattern>
                   </defs>
-                  <rect width="1000" height="470" fill="url(#field-glow)" />
                   <rect width="1000" height="470" fill="url(#field-grid)" />
-                  {Array.from({ length: 9 }, (_, index) => <line key={`lat-${index}`} x1="0" x2="1000" y1={index * 58.75} y2={index * 58.75} stroke="rgba(167,243,208,.07)" strokeDasharray="3 7" />)}
+                  {Array.from({ length: 9 }, (_, index) => <line key={`lat-${index}`} x1="0" x2="1000" y1={index * 58.75} y2={index * 58.75} stroke="var(--color-brand-300)" strokeOpacity=".07" strokeDasharray="3 7" />)}
                   {result.records.map((record, index) => {
                     if (record.latitude === null || record.longitude === null) return null;
                     const x = 20 + ((record.longitude - bounds.minLongitude) / Math.max(.0001, bounds.maxLongitude - bounds.minLongitude)) * 960;
                     const y = 20 + ((bounds.maxLatitude - record.latitude) / Math.max(.0001, bounds.maxLatitude - bounds.minLatitude)) * 430;
                     const active = selectedRecord?.id === record.id;
                     return (
-                      <g key={`${record.id}-${index}`} role="button" tabIndex={0} aria-label={`${record.scientificName}, ${record.eventDate ?? record.year ?? 'date unknown'}, ${record.latitude}, ${record.longitude}`} onClick={() => setSelectedRecordId(record.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setSelectedRecordId(record.id); }} className="cursor-pointer">
-                        <circle cx={x} cy={y} r={active ? 14 : 10} fill="#34d399" fillOpacity={active ? .28 : .14} />
-                        <circle cx={x} cy={y} r={active ? 5 : 3.5} fill={active ? '#ecfdf5' : '#6ee7b7'} stroke="#064e3b" strokeWidth="1.5" />
+                      <g key={`${record.id}-${index}`} role="button" tabIndex={0} aria-label={`${record.scientificName}, ${record.eventDate ?? record.year ?? 'date unknown'}, ${record.latitude}, ${record.longitude}`} onClick={() => setSelectedRecordId(record.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedRecordId(record.id); } }} className="cursor-pointer">
+                        <circle cx={x} cy={y} r={active ? 14 : 10} fill="var(--color-brand-400)" fillOpacity={active ? .28 : .14} />
+                        <circle cx={x} cy={y} r={active ? 5 : 3.5} fill={active ? 'var(--color-brand-100)' : 'var(--color-brand-200)'} stroke="var(--color-brand-800)" strokeWidth="1.5" />
                         <title>{record.scientificName} · {record.eventDate ?? record.year ?? 'unknown date'}</title>
                       </g>
                     );
                   })}
-                  <text x="12" y="16" fill="rgba(167,243,208,.55)" fontSize="11" fontFamily="monospace">{bounds.maxLatitude.toFixed(1)}°</text>
-                  <text x="12" y="462" fill="rgba(167,243,208,.55)" fontSize="11" fontFamily="monospace">{bounds.minLatitude.toFixed(1)}°</text>
-                  <text x="930" y="462" fill="rgba(167,243,208,.55)" fontSize="11" fontFamily="monospace">{bounds.maxLongitude.toFixed(1)}°</text>
+                  <text x="12" y="16" fill="var(--color-brand-200)" fillOpacity=".75" fontSize="11" fontFamily="monospace">{bounds.maxLatitude.toFixed(1)}°</text>
+                  <text x="12" y="462" fill="var(--color-brand-200)" fillOpacity=".75" fontSize="11" fontFamily="monospace">{bounds.minLatitude.toFixed(1)}°</text>
+                  <text x="930" y="462" fill="var(--color-brand-200)" fillOpacity=".75" fontSize="11" fontFamily="monospace">{bounds.maxLongitude.toFixed(1)}°</text>
                 </svg>
-                <p className="px-1 pb-1 text-[10px] text-emerald-100/50">{result.summary.coordinateBearing} plotted · {result.summary.withoutCoordinates} without coordinates on this page</p>
+                <p className="px-1 pb-1 text-3xs text-ink-faint">{result.summary.coordinateBearing} plotted · {result.summary.withoutCoordinates} without coordinates on this page</p>
               </div>
               <div className="space-y-3">
-                <div className="rounded-xl border border-emerald-200/15 bg-emerald-300/5 p-4">
-                  <p className="text-[10px] uppercase tracking-[.18em] text-emerald-200">Selected record</p>
+                <div className="rounded-xl border border-brand-400/20 bg-brand-500/5 p-4">
+                  <p className="text-3xs uppercase tracking-[.18em] text-brand-200">Selected record</p>
                   {selectedRecord ? (
                     <>
                       <p className="mt-2 text-lg font-semibold text-ink">{selectedRecord.scientificName}</p>
                       <p className="mt-1 text-xs text-ink-muted">{selectedRecord.eventDate ?? selectedRecord.year ?? 'Date not supplied'} · {selectedRecord.basisOfRecord}</p>
-                      <p className="mt-3 font-mono text-xs text-emerald-100">{selectedRecord.latitude?.toFixed(5)}, {selectedRecord.longitude?.toFixed(5)}</p>
-                      <p className="mt-1 truncate text-[11px] text-ink-faint" title={selectedRecord.datasetName ?? selectedRecord.datasetKey ?? undefined}>{selectedRecord.datasetName ?? selectedRecord.datasetKey ?? 'Dataset not supplied'}</p>
-                      {selectedRecord.issues.length ? <p className="mt-2 text-[10px] text-amber-200/80">GBIF flags: {selectedRecord.issues.join(', ')}</p> : null}
-                      <a className="mt-3 inline-block text-xs text-emerald-200 underline" href={`https://www.gbif.org/occurrence/${encodeURIComponent(selectedRecord.id)}`} target="_blank" rel="noreferrer">Open this occurrence record ↗</a>
+                      <p className="mt-3 font-mono text-xs text-brand-100">{selectedRecord.latitude?.toFixed(5)}, {selectedRecord.longitude?.toFixed(5)}</p>
+                      <p className="mt-1 truncate text-2xs text-ink-faint" title={selectedRecord.datasetName ?? selectedRecord.datasetKey ?? undefined}>{selectedRecord.datasetName ?? selectedRecord.datasetKey ?? 'Dataset not supplied'}</p>
+                      {selectedRecord.issues.length ? <p className="mt-2 text-3xs text-amber-200">GBIF flags: {selectedRecord.issues.join(', ')}</p> : null}
+                      <a className="mt-3 inline-block text-xs text-brand-200 underline" href={`https://www.gbif.org/occurrence/${encodeURIComponent(selectedRecord.id)}`} target="_blank" rel="noreferrer">Open this occurrence record ↗</a>
                     </>
                   ) : (
                     <p className="mt-2 text-xs text-ink-muted">No coordinate-bearing results in this page.</p>
                   )}
                 </div>
                 <div className="rounded-xl border border-line bg-surface-sunken/40 p-4">
-                  <div className="flex items-center justify-between"><p className="text-[10px] uppercase tracking-wider text-ink-faint">Records by year · displayed page</p><span className="font-mono text-xs text-ink-muted">{years.length} years</span></div>
+                  <div className="flex items-center justify-between"><p className="text-3xs uppercase tracking-wider text-ink-faint">Records by year · displayed page</p><span className="font-mono text-xs text-ink-muted">{years.length} years</span></div>
                   {years.length ? (
                     <div className="mt-3 flex h-24 items-end gap-1">
-                      {years.map((entry) => <div key={entry.year} title={`${entry.year}: ${entry.count}`} className="relative flex-1 rounded-t bg-gradient-to-t from-emerald-700/60 to-emerald-300/90" style={{ height: `${Math.max(6, (entry.count / maxYear) * 100)}%` }}><span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[8px] text-ink-faint">{String(entry.year).slice(2)}</span></div>)}
+                      {years.map((entry) => <div key={entry.year} title={`${entry.year}: ${entry.count}`} className="relative flex-1 rounded-t bg-brand-500/80" style={{ height: `${Math.max(6, (entry.count / maxYear) * 100)}%` }}><span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-3xs text-ink-faint">{String(entry.year).slice(2)}</span></div>)}
                     </div>
                   ) : (
                     <p className="mt-3 text-xs text-ink-faint">No usable year values in displayed records.</p>
@@ -261,7 +282,7 @@ export function ObservationsPage() {
               </div>
             }
           >
-            <div className="mb-4 rounded-lg border border-amber-300/20 bg-amber-300/5 p-3 text-xs text-amber-100/80">{result.interpretation}</div>
+            <div className="mb-4 rounded-lg border border-amber-300/20 bg-amber-300/5 p-3 text-xs text-amber-100">{result.interpretation}</div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="text-ink-faint">
@@ -269,12 +290,24 @@ export function ObservationsPage() {
                 </thead>
                 <tbody>
                   {result.records.map((record) => (
-                    <tr key={record.id} onClick={() => setSelectedRecordId(record.id)} className={`cursor-pointer border-t border-line ${selectedRecord?.id === record.id ? 'bg-emerald-300/5' : 'hover:bg-white/[.03]'}`}>
+                    <tr
+                      key={record.id}
+                      tabIndex={0}
+                      aria-label={`${record.scientificName}, ${record.eventDate ?? record.year ?? 'date unknown'}`}
+                      onClick={() => setSelectedRecordId(record.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedRecordId(record.id);
+                        }
+                      }}
+                      className={`cursor-pointer border-t border-line ${selectedRecord?.id === record.id ? 'bg-brand-500/5' : 'hover:bg-white/[.03]'}`}
+                    >
                       <td className="p-2">{record.eventDate ?? record.year ?? '—'}</td>
                       <td className="p-2 font-mono">{record.latitude !== null && record.longitude !== null ? `${record.latitude}, ${record.longitude}` : '—'}</td>
                       <td className="p-2">{record.basisOfRecord}</td>
                       <td className="p-2">{record.datasetName ?? record.datasetKey ?? '—'}</td>
-                      <td className="p-2 text-amber-200/70" title={record.issues.join(', ')}>{record.issues.length ? `${record.issues.length} flagged` : '—'}</td>
+                      <td className="p-2 text-amber-200" title={record.issues.join(', ')}>{record.issues.length ? `${record.issues.length} flagged` : '—'}</td>
                       <td className="p-2"><a className="text-brand-300 underline" href={`https://www.gbif.org/occurrence/${encodeURIComponent(record.id)}`} target="_blank" rel="noreferrer">{record.id || 'Open'}</a></td>
                     </tr>
                   ))}
@@ -288,7 +321,13 @@ export function ObservationsPage() {
           </Panel>
         </>
       ) : (
-        <Panel><p className="py-6 text-center text-sm text-ink-muted">Search GBIF to find recorded observations. The legacy species atlas and scenario model are illustrative and do not represent live ecological measurements.</p></Panel>
+        <Panel>
+          <EmptyState
+            icon={<MapPinned className="h-5 w-5" />}
+            title="Search GBIF to find recorded observations"
+            description="Results include coordinates, datasets, and GBIF quality flags. The legacy species atlas and scenario model are illustrative and do not represent live ecological measurements."
+          />
+        </Panel>
       )}
     </div>
   );

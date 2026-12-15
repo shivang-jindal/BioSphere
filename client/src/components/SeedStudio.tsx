@@ -65,7 +65,6 @@ export function SeedStudio() {
 
   return (
     <div className="card relative overflow-hidden p-5">
-      <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-brand-400/10 blur-3xl" />
       <div className="relative flex flex-col gap-5 lg:flex-row">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -123,7 +122,7 @@ export function SeedStudio() {
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-ink-faint">
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-2xs text-ink-faint">
             <span className="font-mono">{preview.hex}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono">{preview.hash}</span>
@@ -133,7 +132,7 @@ export function SeedStudio() {
 
           {saved.length > 0 ? (
             <div className="mt-4">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Pinned seeds</p>
+              <p className="mb-1.5 text-3xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Pinned seeds</p>
               <div className="flex flex-wrap gap-1.5">
                 {saved.map((value) => (
                   <button
@@ -155,8 +154,8 @@ export function SeedStudio() {
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             {derived.map((item) => (
               <div key={item.label} className="rounded-lg border border-line bg-surface-sunken/50 px-2.5 py-2">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-ink-faint">{item.label}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-ink">{item.value}</p>
+                <p className="text-3xs font-semibold uppercase tracking-[0.14em] text-ink-faint">{item.label}</p>
+                <p className="mt-0.5 font-mono text-2xs text-ink">{item.value}</p>
               </div>
             ))}
           </div>
@@ -164,16 +163,16 @@ export function SeedStudio() {
 
         <div className="w-full shrink-0 rounded-2xl border border-line bg-surface-sunken/70 p-4 lg:w-[290px]">
           <div className="flex items-start gap-3">
-            <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line bg-slate-950">
+            <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line bg-surface-sunken">
               <WorldGlobe seed={seed} status={preview.status} className="h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
               <span className={`chip capitalize ${statusTone(preview.status)}`}>{preview.status}</span>
               <h3 className="mt-1.5 truncate text-base font-semibold text-ink">{preview.name}</h3>
-              <p className="text-[11px] text-ink-faint">
+              <p className="text-2xs text-ink-faint">
                 {preview.category} · {preview.region}
               </p>
-              <p className={`mt-1 text-[11px] font-semibold ${band.tone}`}>{band.label} risk</p>
+              <p className={`mt-1 text-2xs font-semibold ${band.tone}`}>{band.label} risk</p>
             </div>
             <RiskMeter score={preview.risk} size={44} />
           </div>
@@ -194,7 +193,7 @@ export function SeedStudio() {
               Pin
             </button>
           </div>
-          <p className="mt-2 text-center text-[10px] text-ink-faint">
+          <p className="mt-2 text-center text-3xs text-ink-faint">
             {tracked ? `${formatMetric(trackedValue, tracked.format)} ${tracked.label.toLowerCase()}` : null}
           </p>
         </div>

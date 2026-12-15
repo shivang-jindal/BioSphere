@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { AlertTriangle, Inbox, Loader2 } from 'lucide-react';
 
 import type { CatalogMetric } from '@biosphere/shared';
@@ -9,20 +10,23 @@ export function SectionHeading({
   eyebrow,
   title,
   description,
-  actions
+  actions,
+  level = 1
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
+  level?: 1 | 2;
 }) {
+  const Heading = level === 2 ? 'h2' : 'h1';
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         {eyebrow ? (
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-300">{eyebrow}</p>
+          <p className="mb-1 text-2xs font-semibold uppercase tracking-[0.18em] text-brand-300">{eyebrow}</p>
         ) : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+        <Heading className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</Heading>
         {description ? <p className="mt-1.5 max-w-2xl text-sm text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -62,7 +66,7 @@ export function MetricBar({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cx('text-ink-muted', compact ? 'text-[11px]' : 'text-xs')}>{metric.label}</span>
+        <span className={cx('text-ink-muted', compact ? 'text-2xs' : 'text-xs')}>{metric.label}</span>
         <span className="font-mono text-xs font-semibold text-ink">
           {formatMetric(value, metric.format)}
         </span>
@@ -106,7 +110,7 @@ export function RiskMeter({ score, size = 72 }: { score: number; size?: number }
         <span className={cx('block font-mono text-sm font-semibold leading-none', band.tone)}>
           {Math.round(score)}
         </span>
-        <span className="block text-[8px] uppercase tracking-widest text-ink-faint">risk</span>
+        <span className="block text-3xs uppercase tracking-widest text-ink-faint">risk</span>
       </span>
     </div>
   );
@@ -117,7 +121,7 @@ export function ScoreBar({ score, label }: { score: number; label?: string }) {
   return (
     <div>
       {label ? (
-        <div className="mb-1 flex items-center justify-between text-[11px] text-ink-muted">
+        <div className="mb-1 flex items-center justify-between text-2xs text-ink-muted">
           <span>{label}</span>
           <span className={cx('font-mono font-semibold', band.tone)}>{Math.round(score)}</span>
         </div>
@@ -145,7 +149,7 @@ export function StatCard({
   return (
     <div className="card p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">{label}</p>
+        <p className="text-2xs font-semibold uppercase tracking-[0.14em] text-ink-faint">{label}</p>
         {icon ? <span className={tone}>{icon}</span> : null}
       </div>
       <p className="mt-2 font-mono text-2xl font-semibold tracking-tight text-ink">{value}</p>
@@ -221,7 +225,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-rose-100">Something went wrong</p>
-        <p className="mt-0.5 break-words text-xs text-rose-200/80">{message}</p>
+        <p className="mt-0.5 break-words text-xs text-rose-100/90">{message}</p>
       </div>
       {onRetry ? (
         <button type="button" onClick={onRetry} className="btn shrink-0 text-xs">
@@ -253,13 +257,94 @@ export function Segmented<T extends string>({
           aria-pressed={value === option.value}
           className={cx(
             'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors',
-            value === option.value ? 'bg-brand-500 text-[#04140d]' : 'text-ink-muted hover:text-ink'
+            value === option.value ? 'bg-brand-500 text-ink-on-accent' : 'text-ink-muted hover:text-ink'
           )}
         >
           {option.icon}
           {option.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel = 'Delete',
+  cancelLabel = 'Cancel',
+  pending = false,
+  onConfirm,
+  onCancel
+}: {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  pending?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+
+  useEffect(() => {
+    if (!open) return;
+    cancelRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCancelRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[75] flex items-center justify-center px-4 py-8"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-description"
+    >
+      <button type="button" className="absolute inset-0 cursor-default bg-scrim" aria-label={cancelLabel} onClick={onCancel} />
+      <div className="card relative w-full max-w-md p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-rose-400/30 bg-rose-400/10 text-rose-200">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="confirm-title" className="text-sm font-semibold text-ink">
+              {title}
+            </h2>
+            <p id="confirm-description" className="mt-1 text-xs leading-relaxed text-ink-muted">
+              {description}
+            </p>
+          </div>
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button ref={cancelRef} type="button" className="btn text-xs" onClick={onCancel}>
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            className="btn border-rose-400/40 bg-rose-400/10 text-xs text-rose-100 hover:bg-rose-400/20"
+            disabled={pending}
+            onClick={onConfirm}
+          >
+            {pending ? 'Working…' : confirmLabel}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

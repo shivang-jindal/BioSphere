@@ -32,15 +32,6 @@ export function WorldCard({
   return (
     <article
       onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${entity.name}`}
       className={cx(
         'card card-hover group relative flex cursor-pointer flex-col overflow-hidden',
         density === 'compact' ? 'p-3' : 'p-4'
@@ -49,7 +40,7 @@ export function WorldCard({
       <div className="flex items-start gap-3">
         <div
           className={cx(
-            'shrink-0 overflow-hidden rounded-xl border border-line bg-slate-950',
+            'shrink-0 overflow-hidden rounded-xl border border-line bg-surface-sunken',
             density === 'compact' ? 'h-14 w-14' : 'h-20 w-20'
           )}
         >
@@ -61,9 +52,18 @@ export function WorldCard({
             <span className="chip">{entity.category}</span>
           </div>
           <h3 className={cx('mt-2 font-semibold tracking-tight text-ink', density === 'compact' ? 'text-sm' : 'text-base')}>
-            {entity.name}
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen();
+              }}
+              className="text-left transition-colors hover:text-brand-200"
+            >
+              {entity.name}
+            </button>
           </h3>
-          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-faint">
+          <p className="mt-0.5 flex items-center gap-1 text-2xs text-ink-faint">
             <MapPin className="h-3 w-3" />
             {entity.region}
           </p>
@@ -82,7 +82,7 @@ export function WorldCard({
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
         <div className="flex flex-wrap gap-1">
           {entity.tags.slice(0, density === 'compact' ? 1 : 2).map((tag) => (
-            <span key={tag} className="text-[10px] text-ink-faint">
+            <span key={tag} className="text-3xs text-ink-faint">
               #{tag}
             </span>
           ))}
@@ -97,6 +97,7 @@ export function WorldCard({
             className={cx('rounded-md p-1.5 transition-colors hover:bg-white/5', favorite ? 'text-rose-300' : 'text-ink-faint')}
             aria-label={favorite ? `Remove ${entity.name} from favourites` : `Add ${entity.name} to favourites`}
             aria-pressed={favorite}
+            title={favorite ? 'Remove from favourites' : 'Add to favourites'}
           >
             <Heart className={cx('h-3.5 w-3.5', favorite && 'fill-current')} />
           </button>
@@ -113,6 +114,13 @@ export function WorldCard({
             )}
             aria-label={compared ? `Remove ${entity.name} from comparison` : `Add ${entity.name} to comparison`}
             aria-pressed={compared}
+            title={
+              compared
+                ? 'Remove from comparison'
+                : compareDisabled
+                  ? 'Comparison holds three. Remove one to add another.'
+                  : 'Add to comparison'
+            }
           >
             <GitCompareArrows className="h-3.5 w-3.5" />
           </button>

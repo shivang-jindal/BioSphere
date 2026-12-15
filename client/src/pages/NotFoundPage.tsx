@@ -18,7 +18,7 @@ export function NotFoundPage() {
               className="h-full w-full"
             />
           </div>
-          <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.22em] text-rose-300">404 · uncharted</p>
+          <p className="mt-2 font-mono text-2xs uppercase tracking-[0.22em] text-rose-300">404 · uncharted</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">This seed has no {PRODUCT.entitySingular}</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-muted">
             The route you followed is not in the catalogue. It may have been forked, renamed, or never generated.

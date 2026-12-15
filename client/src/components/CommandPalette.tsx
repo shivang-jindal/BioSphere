@@ -102,7 +102,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Command palette">
       <button
         type="button"
-        className="absolute inset-0 cursor-default bg-slate-950/75 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-scrim"
         aria-label="Close command palette"
         onClick={onClose}
       />
@@ -117,7 +117,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             aria-label={`Search ${PRODUCT.entityLabel} and pages`}
             className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
           />
-          <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">ESC</kbd>
+          <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-3xs text-ink-faint">ESC</kbd>
         </div>
 
         <div className="max-h-[52vh] overflow-y-auto p-2">
@@ -151,7 +151,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.label}</span>
-                      <span className="block truncate text-[11px] text-ink-faint">{row.hint}</span>
+                      <span className="block truncate text-2xs text-ink-faint">{row.hint}</span>
                     </span>
                     {index === active ? <CornerDownLeft className="h-3.5 w-3.5 text-ink-faint" /> : <ArrowRight className="h-3.5 w-3.5 opacity-0" />}
                   </button>
@@ -161,9 +161,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[10px] text-ink-faint">
+        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-3xs text-ink-faint">
           <span>↑ ↓ to move · Enter to open</span>
-          <span>{catalog.data ? `${catalog.data.total} ${PRODUCT.entityLabel} indexed` : 'Indexing…'}</span>
+          <span>
+            {catalog.isError
+              ? 'Index unavailable'
+              : catalog.data
+                ? `${catalog.data.total} ${PRODUCT.entityLabel} indexed`
+                : 'Indexing…'}
+          </span>
         </div>
       </div>
     </div>

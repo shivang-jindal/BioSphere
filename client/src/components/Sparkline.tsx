@@ -31,8 +31,8 @@ export function Sparkline({
   values,
   width = 260,
   height = 64,
-  stroke = 'rgb(52 211 153)',
-  fill = 'rgb(52 211 153)',
+  stroke = 'var(--color-brand-300)',
+  fill = 'var(--color-brand-300)',
   showDots = false,
   min,
   max,
@@ -79,7 +79,7 @@ export function Sparkline({
       {line ? <path d={line} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /> : null}
       {showDots
         ? points.map((point, index) => (
-            <circle key={index} cx={point.x} cy={point.y} r="2" fill={stroke} stroke="rgb(9 14 20)" strokeWidth="1" />
+            <circle key={index} cx={point.x} cy={point.y} r="2" fill={stroke} stroke="var(--color-surface-sunken)" strokeWidth="1" />
           ))
         : null}
     </svg>

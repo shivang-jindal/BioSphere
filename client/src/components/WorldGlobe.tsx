@@ -56,16 +56,20 @@ export function WorldGlobe({
   const critical = status === 'critical' || status === 'anomalous' || status === 'compromised' || status === 'endangered';
   const warning =
     status === 'degraded' || status === 'evolving' || status === 'vulnerable' || status === 'drifting';
-  const accent = critical ? '#fb7185' : warning ? '#fbbf24' : 'var(--color-brand-300)';
-  const accentSoft = critical ? '#7f1d3a' : warning ? '#78350f' : 'var(--color-brand-900)';
+  const accent = critical ? 'var(--color-chart-risk)' : warning ? 'var(--color-chart-load)' : 'var(--color-brand-300)';
+  const accentSoft = critical
+    ? 'var(--color-globe-critical)'
+    : warning
+      ? 'var(--color-globe-warning)'
+      : 'var(--color-globe-thriving)';
 
   return (
     <svg viewBox="0 0 200 200" className={className} role="img" aria-label={`Seeded living globe for ${seed}`}>
       <defs>
         <radialGradient id={`sphere-${uid}`} cx="34%" cy="28%" r="78%">
           <stop offset="0%" stopColor={accentSoft} />
-          <stop offset="48%" stopColor="#052e16" />
-          <stop offset="100%" stopColor="#020617" />
+          <stop offset="48%" stopColor="var(--color-brand-900)" />
+          <stop offset="100%" stopColor="var(--color-surface-sunken)" />
         </radialGradient>
         <radialGradient id={`halo-${uid}`} cx="50%" cy="50%" r="50%">
           <stop offset="58%" stopColor={accent} stopOpacity="0.2" />
@@ -77,7 +81,7 @@ export function WorldGlobe({
       </defs>
 
       {scene.stars.map((star, index) => (
-        <circle key={index} cx={star.x} cy={star.y} r={star.r} fill="#e2e8f0" opacity={star.o} />
+        <circle key={index} cx={star.x} cy={star.y} r={star.r} fill="var(--color-ink)" opacity={star.o} />
       ))}
 
       <circle cx="100" cy="100" r="96" fill={`url(#halo-${uid})`} />

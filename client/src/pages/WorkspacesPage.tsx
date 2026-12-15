@@ -6,7 +6,7 @@ import { ArrowRight, Check, Download, FolderPlus, Pencil, Play, Trash2, X } from
 import { apiDelete, apiGet, apiPatch, apiPost } from '../lib/api';
 import { downloadJson, timeAgo } from '../lib/format';
 import { useToast } from '../components/Toast';
-import { ErrorNote, Panel, SectionHeading, Spinner } from '../components/ui';
+import { ConfirmDialog, ErrorNote, Panel, SectionHeading, Spinner } from '../components/ui';
 import { useAppStore } from '../store/appStore';
 
 type SavedRun = { id: string; scenario: string; result: unknown; createdAt: string };
@@ -19,6 +19,10 @@ type StudyProject = {
   updatedAt: string;
   runs: SavedRun[];
 };
+
+type PendingDelete =
+  | { kind: 'plan'; projectId: string; label: string }
+  | { kind: 'run'; projectId: string; runId: string; label: string };
 
 function runImpact(result: unknown): number | null {
   if (typeof result !== 'object' || result === null) return null;
@@ -41,6 +45,7 @@ export function WorkspacesPage() {
   const [editName, setEditName] = useState('');
   const [editSeed, setEditSeed] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const setSimulationPrefill = useAppStore((state) => state.setSimulationPrefill);
   const { addToast } = useToast();
   const client = useQueryClient();
@@ -124,7 +129,7 @@ export function WorkspacesPage() {
           <label className="label">Study name<input className="input mt-1" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} placeholder="A clear question or location" /></label>
           <label className="label">Scenario seed<input className="input mt-1" required maxLength={120} value={seed} onChange={(event) => setSeed(event.target.value)} placeholder="A reproducible seed" /></label>
           <label className="label md:col-span-2">Assumptions and notes<textarea className="input mt-1 min-h-20" maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Scope, assumptions, or decision to support" /></label>
-          <div className="md:col-span-2"><button className="btn btn-primary" disabled={create.isPending || !name.trim() || !seed.trim()}><FolderPlus className="h-4 w-4" />{create.isPending ? 'Creating…' : 'Create study'}</button>{create.isError ? <ErrorNote message={(create.error as Error).message} /> : null}</div>
+          <div className="md:col-span-2"><button className="btn btn-primary" disabled={create.isPending || !name.trim() || !seed.trim()}><FolderPlus className="h-4 w-4" />{create.isPending ? 'Creating…' : 'Create study'}</button>{!name.trim() || !seed.trim() ? <p className="mt-1 text-3xs text-ink-faint">A study name and scenario seed are required.</p> : null}{create.isError ? <ErrorNote message={(create.error as Error).message} /> : null}</div>
         </form>
       </Panel>
       {projects.isPending ? <Panel><Spinner label="Loading saved studies…" /></Panel> : projects.isError ? <ErrorNote message={(projects.error as Error).message} onRetry={() => void projects.refetch()} /> : projects.data?.projects.length ? <div className="space-y-3">{projects.data.projects.map((project) => <Panel
@@ -134,7 +139,7 @@ export function WorkspacesPage() {
         actions={<div className="flex items-center gap-1">
           <button className="btn btn-ghost px-2" aria-label={`Edit ${project.name}`} title="Edit name, seed, or notes" onClick={() => (editingId === project.id ? setEditingId(null) : startEditing(project))}><Pencil className="h-4 w-4" /></button>
           <button className="btn btn-ghost px-2" aria-label={`Export ${project.name}`} title="Export the full field plan" onClick={() => downloadJson(`study-${project.id}.json`, project)}><Download className="h-4 w-4" /></button>
-          <button className="btn btn-ghost px-2" aria-label={`Delete ${project.name}`} title="Delete study and its saved runs" onClick={() => { if (window.confirm(`Delete “${project.name}” and all saved runs?`)) remove.mutate(project.id); }} disabled={remove.isPending}><Trash2 className="h-4 w-4" /></button>
+          <button className="btn btn-ghost px-2" aria-label={`Delete ${project.name}`} title="Delete study and its saved runs" onClick={() => setPendingDelete({ kind: 'plan', projectId: project.id, label: project.name })} disabled={remove.isPending}><Trash2 className="h-4 w-4" /></button>
         </div>}
       >
         {editingId === project.id ? <form className="mb-3 grid gap-2 rounded-xl border border-brand-400/30 bg-brand-500/5 p-3 md:grid-cols-2" onSubmit={(event) => { event.preventDefault(); update.mutate({ id: project.id, name: editName, seed: editSeed, notes: editNotes }); }}>
@@ -152,16 +157,41 @@ export function WorkspacesPage() {
           return <li key={run.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-sunken/50 px-3 py-2">
             <span className="min-w-0">
               <span className="block truncate text-sm text-ink">{run.scenario}</span>
-              <span className="block text-[10px] text-ink-faint">{timeAgo(run.createdAt)}{impact !== null ? ` · impact ${Math.round(impact)}/100` : ''}</span>
+              <span className="block text-3xs text-ink-faint">{timeAgo(run.createdAt)}{impact !== null ? ` · impact ${Math.round(impact)}/100` : ''}</span>
             </span>
             <span className="flex items-center gap-1">
               {simulation ? <button className="btn btn-ghost px-2 text-xs" title="Open this run in the simulator" onClick={() => openRun(project, run)}><Play className="h-3.5 w-3.5" />Re-run</button> : null}
               <button className="btn btn-ghost px-2" aria-label={`Export ${run.scenario}`} title="Export report" onClick={() => downloadJson(`study-run-${run.id}.json`, run.result)}><Download className="h-3.5 w-3.5" /></button>
-              <button className="btn btn-ghost px-2" aria-label={`Delete ${run.scenario}`} title="Delete this saved run" disabled={removeRun.isPending} onClick={() => { if (window.confirm(`Delete the saved run “${run.scenario}”?`)) removeRun.mutate({ projectId: project.id, runId: run.id }); }}><Trash2 className="h-3.5 w-3.5" /></button>
+              <button className="btn btn-ghost px-2" aria-label={`Delete ${run.scenario}`} title="Delete this saved run" disabled={removeRun.isPending} onClick={() => setPendingDelete({ kind: 'run', projectId: project.id, runId: run.id, label: run.scenario })}><Trash2 className="h-3.5 w-3.5" /></button>
             </span>
           </li>;
         })}</ul> : <p className="text-sm text-ink-faint">No habitat scenarios saved yet. Choose this study in the simulator after running a scenario.</p>}
       </Panel>)}</div> : <Panel><p className="py-5 text-center text-sm text-ink-muted">No saved conservation planning yet. Create one to preserve its seed, assumptions, and future runs.</p></Panel>}
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={pendingDelete?.kind === 'plan' ? 'Delete field plan?' : 'Delete saved run?'}
+        description={
+          pendingDelete?.kind === 'plan'
+            ? `“${pendingDelete.label}” and all of its saved runs will be permanently deleted.`
+            : pendingDelete
+              ? `The saved run “${pendingDelete.label}” will be permanently deleted.`
+              : ''
+        }
+        confirmLabel="Delete"
+        pending={remove.isPending || removeRun.isPending}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          if (pendingDelete.kind === 'plan') {
+            remove.mutate(pendingDelete.projectId, { onSettled: () => setPendingDelete(null) });
+          } else {
+            removeRun.mutate(
+              { projectId: pendingDelete.projectId, runId: pendingDelete.runId },
+              { onSettled: () => setPendingDelete(null) }
+            );
+          }
+        }}
+      />
     </div>
   );
 }
