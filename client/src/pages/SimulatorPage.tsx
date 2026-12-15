@@ -73,6 +73,7 @@ export function SimulatorPage() {
     if (prefill) {
       if (prefill.action) setAction(prefill.action);
       if (prefill.targetId) setTargetId(prefill.targetId);
+      if (prefill.workspaceId) setWorkspaceId(prefill.workspaceId);
       setSimulationPrefill(null);
     }
     // Prefill is consumed once on mount; clearing it prevents stale reruns.

@@ -22,6 +22,7 @@ import {
   analyticsSummarySchema,
   chatResponseSchema,
   entityDetailSchema,
+  priorityReportSchema,
   shareLinkSchema,
   simulationResultSchema,
   type AnalyticsSummary,
@@ -30,6 +31,8 @@ import {
   type ChatRequest,
   type ChatResponse,
   type EntityDetail,
+  type PriorityEntry,
+  type PriorityReport,
   type ShareLink,
   type SimulationRequest,
   type SimulationResult
@@ -113,6 +116,8 @@ export function listEntities(query: CatalogQuery): CatalogPage {
 
   if (query.sort === 'risk') {
     filtered.sort((a, b) => riskScore(b) - riskScore(a) || a.name.localeCompare(b.name));
+  } else if (query.sort === 'priority') {
+    filtered.sort((a, b) => priorityScore(b) - priorityScore(a) || a.name.localeCompare(b.name));
   } else {
     filtered.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -186,6 +191,91 @@ export function analyticsSummary(): AnalyticsSummary {
     byCategory,
     averageRisk: round(riskTotal / Math.max(1, ENTITIES.length)),
     topRisks
+  });
+}
+
+/**
+ * Conservation triage weights. Extinction risk dominates, followed by the
+ * pressures that make a population fragile even when its current risk is low.
+ */
+const PRIORITY_WEIGHTS = {
+  extinctionRisk: 0.3,
+  geneticDiversity: 0.2,
+  habitatHealth: 0.2,
+  populationTrend: 0.2,
+  rangeShiftKm: 0.1
+} as const;
+
+type PriorityDriverKey = keyof typeof PRIORITY_WEIGHTS;
+
+function priorityPressure(entity: CatalogEntity): Record<PriorityDriverKey, number> {
+  const metrics = entity.metrics;
+  return {
+    extinctionRisk: clamp(metrics.extinctionRisk ?? 0) / 100,
+    geneticDiversity: clamp(100 - (metrics.geneticDiversity ?? 100)) / 100,
+    habitatHealth: clamp(100 - (metrics.habitatHealth ?? 100)) / 100,
+    populationTrend: clamp((5 - (metrics.populationTrend ?? 0)) * 2.5) / 100,
+    rangeShiftKm: clamp((metrics.rangeShiftKm ?? 0) / 3) / 100
+  };
+}
+
+/** Weighted 0–100 triage score; higher means a more urgent stewardship case. */
+export function priorityScore(entity: CatalogEntity): number {
+  const pressure = priorityPressure(entity);
+  const weighted = (Object.keys(PRIORITY_WEIGHTS) as PriorityDriverKey[]).reduce(
+    (total, key) => total + pressure[key] * PRIORITY_WEIGHTS[key],
+    0
+  );
+  return round(clamp(weighted * 100), 1);
+}
+
+function driverLabel(entity: CatalogEntity, key: PriorityDriverKey): string {
+  const metric = METRICS.find((candidate) => candidate.key === key);
+  const value = entity.metrics[key] ?? 0;
+  const label = metric?.label ?? key;
+  if (key === 'populationTrend') return `${label} ${value > 0 ? '+' : ''}${round(value)}% / yr`;
+  if (key === 'geneticDiversity' || key === 'habitatHealth') return `${label} ${round(value)}%`;
+  if (key === 'rangeShiftKm') return `${label} ${round(value)} km`;
+  return `${label} ${round(value)}/100`;
+}
+
+export function priorityDrivers(entity: CatalogEntity): string[] {
+  const pressure = priorityPressure(entity);
+  return (Object.keys(PRIORITY_WEIGHTS) as PriorityDriverKey[])
+    .map((key) => ({ key, weighted: pressure[key] * PRIORITY_WEIGHTS[key] }))
+    .sort((a, b) => b.weighted - a.weighted)
+    .slice(0, 3)
+    .map(({ key }) => driverLabel(entity, key));
+}
+
+/** Map the dominant pressure to the intervention most likely to address it. */
+export function suggestedActionId(entity: CatalogEntity): string {
+  const metrics = entity.metrics;
+  if ((metrics.populationTrend ?? 0) <= -8) return 'poaching_surge';
+  if ((metrics.habitatHealth ?? 100) < 45) return 'habitat_loss';
+  if ((metrics.rangeShiftKm ?? 0) >= 150) return 'climate_shift';
+  if ((metrics.geneticDiversity ?? 100) < 35) return 'corridor_restore';
+  if ((metrics.extinctionRisk ?? 0) >= 50) return 'invasive_species';
+  return 'rewilding';
+}
+
+export function priorityReport(): PriorityReport {
+  const items: PriorityEntry[] = ENTITIES.map((entity) => ({
+    id: entity.id,
+    name: entity.name,
+    category: entity.category,
+    region: entity.region,
+    status: entity.status,
+    riskScore: riskScore(entity),
+    priorityScore: priorityScore(entity),
+    drivers: priorityDrivers(entity),
+    actionId: suggestedActionId(entity)
+  })).sort((a, b) => b.priorityScore - a.priorityScore || a.name.localeCompare(b.name));
+
+  return priorityReportSchema.parse({
+    total: items.length,
+    averagePriority: round(items.reduce((sum, item) => sum + item.priorityScore, 0) / Math.max(1, items.length)),
+    items
   });
 }
 

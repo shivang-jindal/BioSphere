@@ -65,6 +65,38 @@ if (first) {
 const summary = await call('GET', '/analytics/summary');
 check('analytics', summary.status === 200 && summary.json?.topRisks?.length > 0);
 
+const priorities = await call('GET', '/analytics/priorities');
+check(
+  'conservation priorities',
+  priorities.status === 200 && priorities.json?.items?.length > 0 && priorities.json?.items?.[0]?.drivers?.length === 3,
+);
+
+const plan = await call('POST', '/workspaces', { name: 'Smoke plan', seed: 'smoke-seed', notes: 'Temporary smoke check' });
+check('field plan creation', plan.status === 201 && Boolean(plan.json?.project?.id));
+if (plan.json?.project?.id) {
+  const id = plan.json.project.id;
+  const patched = await call('PATCH', `/workspaces/${id}`, { name: 'Smoke plan v2' });
+  check('field plan update', patched.status === 200 && patched.json?.project?.name === 'Smoke plan v2');
+
+  if (first) {
+    const run = await call('POST', `/workspaces/${id}/runs`, {
+      action: 'habitat_loss',
+      targetId: first.id,
+      intensity: 0.5,
+      horizonHours: 12,
+    });
+    check('field plan run', run.status === 201 && run.json?.project?.runs?.length === 1);
+    const runId = run.json?.project?.runs?.[0]?.id;
+    if (runId) {
+      const pruned = await call('DELETE', `/workspaces/${id}/runs/${runId}`);
+      check('field plan run prune', pruned.status === 200 && pruned.json?.project?.runs?.length === 0);
+    }
+  }
+
+  const removed = await call('DELETE', `/workspaces/${id}`);
+  check('field plan cleanup', removed.status === 204);
+}
+
 const share = await call('POST', '/share-links', { entityId: first?.id });
 check('share link creation', share.status === 201 && Boolean(share.json?.token));
 if (share.json?.token) {

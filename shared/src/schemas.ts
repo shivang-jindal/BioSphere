@@ -20,7 +20,7 @@ export const catalogQuerySchema = z.object({
   status: z.enum(STATUSES).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(24),
-  sort: z.enum(['name', 'risk']).default('name')
+  sort: z.enum(['name', 'risk', 'priority']).default('name')
 });
 
 export const entityDetailSchema = z.object({
@@ -115,6 +115,27 @@ export const analyticsSummarySchema = z.object({
     })
   )
 });
+
+export const priorityEntrySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.enum(CATEGORIES),
+  region: z.enum(REGIONS),
+  status: z.enum(STATUSES),
+  riskScore: z.number().min(0).max(100),
+  priorityScore: z.number().min(0).max(100),
+  drivers: z.array(z.string()).min(1),
+  actionId: z.enum(ACTION_IDS)
+});
+
+export const priorityReportSchema = z.object({
+  total: z.number().int().nonnegative(),
+  averagePriority: z.number().min(0).max(100),
+  items: z.array(priorityEntrySchema)
+});
+
+export type PriorityEntry = z.infer<typeof priorityEntrySchema>;
+export type PriorityReport = z.infer<typeof priorityReportSchema>;
 
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 export type EntityDetail = z.infer<typeof entityDetailSchema>;

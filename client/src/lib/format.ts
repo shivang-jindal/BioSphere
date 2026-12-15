@@ -71,6 +71,26 @@ export async function copyText(value: string): Promise<boolean> {
 
 export function downloadJson(filename: string, payload: unknown): void {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  downloadBlob(filename, blob);
+}
+
+export function downloadCsv(
+  filename: string,
+  columns: Array<{ key: string; label: string }>,
+  rows: Array<Record<string, unknown>>
+): void {
+  const escape = (value: unknown): string => {
+    const text = value === null || value === undefined ? '' : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  const lines = [
+    columns.map((column) => escape(column.label)).join(','),
+    ...rows.map((row) => columns.map((column) => escape(row[column.key])).join(','))
+  ];
+  downloadBlob(filename, new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+}
+
+function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

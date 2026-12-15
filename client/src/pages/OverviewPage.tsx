@@ -9,6 +9,7 @@ import {
   Compass,
   Cpu,
   Database,
+  FlaskConical,
   Gauge,
   Globe2,
   Layers,
@@ -23,10 +24,10 @@ import { SeedStudio } from '../components/SeedStudio';
 import { Sparkline } from '../components/Sparkline';
 import { WorldCard } from '../components/WorldCard';
 import { useToast } from '../components/Toast';
-import { ErrorNote, Panel, SectionHeading, Spinner, StatCard } from '../components/ui';
+import { ErrorNote, Panel, SectionHeading, Spinner, StatCard, StatusBadge } from '../components/ui';
 import { apiGet, buildQuery } from '../lib/api';
 import { cx, formatNumber } from '../lib/format';
-import type { AnalyticsSummary, CatalogResponse, ShareLinkPayload } from '../lib/types';
+import type { AnalyticsSummary, CatalogResponse, PriorityReport, ShareLinkPayload } from '../lib/types';
 import { useAppStore } from '../store/appStore';
 
 const PIPELINE_ICONS = {
@@ -43,12 +44,18 @@ export function OverviewPage() {
   const { addToast } = useToast();
   const favoriteIds = useAppStore((state) => state.favoriteIds);
   const toggleFavorite = useAppStore((state) => state.toggleFavorite);
+  const setSimulationPrefill = useAppStore((state) => state.setSimulationPrefill);
   const density = useAppStore((state) => state.density);
   const handledShare = useRef(false);
 
   const analytics = useQuery({
     queryKey: ['analytics'],
     queryFn: () => apiGet<AnalyticsSummary>('/analytics/summary')
+  });
+
+  const priorities = useQuery({
+    queryKey: ['analytics', 'priorities'],
+    queryFn: () => apiGet<PriorityReport>('/analytics/priorities')
   });
 
   const featured = useQuery({
@@ -188,6 +195,77 @@ export function OverviewPage() {
           </div>
         ) : null}
       </section>
+
+      <Panel
+        title="Conservation priorities"
+        description="Weighted triage across extinction risk, habitat health, genetic diversity, population trend, and range shift."
+        actions={
+          <Link to="/catalog?sort=priority" className="btn btn-ghost text-xs">
+            Priority-ranked atlas
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        }
+      >
+        {priorities.isPending ? (
+          <Spinner label="Scoring the portfolio…" />
+        ) : priorities.isError ? (
+          <ErrorNote message={(priorities.error as Error).message} onRetry={() => priorities.refetch()} />
+        ) : (
+          <ol className="space-y-2">
+            {priorities.data?.items.slice(0, 5).map((item, index) => {
+              const action = ACTIONS.find((candidate) => candidate.id === item.actionId);
+              return (
+                <li key={item.id} className="rounded-xl border border-line bg-surface-sunken/50 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/catalog?entity=${encodeURIComponent(item.id)}`)}
+                      className="text-sm font-semibold text-ink transition-colors hover:text-brand-200"
+                    >
+                      {item.name}
+                    </button>
+                    <StatusBadge status={item.status} />
+                    <span className="chip">{item.category}</span>
+                    <span className="ml-auto flex items-baseline gap-1 font-mono text-sm font-semibold text-brand-200">
+                      {item.priorityScore}
+                      <span className="text-[9px] font-normal uppercase tracking-wider text-ink-faint">triage</span>
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/5">
+                    <div
+                      className={cx(
+                        'h-full rounded-full',
+                        item.priorityScore >= 60 ? 'bg-rose-400' : item.priorityScore >= 35 ? 'bg-amber-400' : 'bg-brand-400'
+                      )}
+                      style={{ width: `${Math.max(3, item.priorityScore)}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {item.drivers.map((driver) => (
+                      <span key={driver} className="chip text-[10px]">
+                        {driver}
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSimulationPrefill({ action: item.actionId, targetId: item.id });
+                        navigate('/simulator');
+                      }}
+                      className="btn btn-ghost ml-auto px-2 text-[10px]"
+                      aria-label={`Simulate ${action?.label ?? 'intervention'} on ${item.name}`}
+                    >
+                      <FlaskConical className="h-3 w-3" />
+                      {action?.label ?? 'Simulate'}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Panel>
 
       <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
         <Panel

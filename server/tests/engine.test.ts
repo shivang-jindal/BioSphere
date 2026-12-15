@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, CATEGORIES, ENTITIES, analyticsSummarySchema, chatResponseSchema, entityDetailSchema, simulationResultSchema } from '@biosphere/shared';
+import { ACTIONS, CATEGORIES, ENTITIES, analyticsSummarySchema, chatResponseSchema, entityDetailSchema, priorityReportSchema, simulationResultSchema } from '@biosphere/shared';
 
 import {
   analyticsSummary,
@@ -9,6 +9,8 @@ import {
   getEntityDetail,
   hashSeed,
   listEntities,
+  priorityReport,
+  priorityScore,
   respondToChat,
   riskScore,
   simulate
@@ -95,6 +97,41 @@ describe('analytics', () => {
     expect(statusTotal).toBe(ENTITIES.length);
     expect(categoryTotal).toBe(ENTITIES.length);
     expect(summary.topRisks).toHaveLength(5);
+  });
+});
+
+describe('conservation priorities', () => {
+  it('ranks every species deterministically with bounded scores', () => {
+    const report = priorityReport();
+    expect(priorityReportSchema.safeParse(report).success).toBe(true);
+    expect(report.items).toHaveLength(ENTITIES.length);
+    expect(report.items.map((item) => item.id).sort()).toEqual(ENTITIES.map((entity) => entity.id).sort());
+    expect(report).toEqual(priorityReport());
+    for (const item of report.items) {
+      expect(item.priorityScore).toBeGreaterThanOrEqual(0);
+      expect(item.priorityScore).toBeLessThanOrEqual(100);
+      expect(item.drivers).toHaveLength(3);
+    }
+    for (let index = 1; index < report.items.length; index += 1) {
+      expect(report.items[index - 1]?.priorityScore).toBeGreaterThanOrEqual(report.items[index]?.priorityScore ?? 0);
+    }
+  });
+
+  it('puts the most pressured species above the portfolio average', () => {
+    const report = priorityReport();
+    const top = report.items[0];
+    const source = ENTITIES.find((entity) => entity.id === top?.id);
+    expect(top).toBeDefined();
+    expect(source).toBeDefined();
+    expect(top?.priorityScore).toBeGreaterThan(report.averagePriority);
+    expect(priorityScore(source ?? ENTITIES[0]!)).toBe(top?.priorityScore);
+  });
+
+  it('sorts the catalogue by priority without changing the total', () => {
+    const page = listEntities({ page: 1, pageSize: 100, sort: 'priority' });
+    const scores = page.items.map((entity) => priorityScore(entity));
+    expect(page.total).toBe(ENTITIES.length);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
   });
 });
 

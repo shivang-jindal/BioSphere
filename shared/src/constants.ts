@@ -155,6 +155,19 @@ export const ACTIONS: SimulationAction[] = [
 
 export const ACTION_IDS = ACTIONS.map((action) => action.id) as [string, ...string[]];
 
+/** Common GBIF basis-of-record values offered by the occurrence search form. */
+export const BASIS_OF_RECORD_OPTIONS = [
+  { value: 'HUMAN_OBSERVATION', label: 'Human observation' },
+  { value: 'PRESERVED_SPECIMEN', label: 'Preserved specimen' },
+  { value: 'MACHINE_OBSERVATION', label: 'Machine observation' },
+  { value: 'MATERIAL_SAMPLE', label: 'Material sample' },
+  { value: 'LIVING_SPECIMEN', label: 'Living specimen' },
+  { value: 'FOSSIL_SPECIMEN', label: 'Fossil specimen' },
+  { value: 'OBSERVATION', label: 'Observation' }
+] as const;
+
+export const BASIS_OF_RECORD_VALUES = BASIS_OF_RECORD_OPTIONS.map((option) => option.value) as [string, ...string[]];
+
 export const SUGGESTIONS = [
   'Which species are most at risk?',
   'Simulate habitat loss on Bengal Tiger',

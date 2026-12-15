@@ -73,6 +73,23 @@ describe('catalogue API', () => {
     expect(response.body.total).toBe(ENTITIES.length);
     expect(response.body.topRisks).toHaveLength(5);
   });
+
+  it('ranks conservation priorities', async () => {
+    const response = await request(app).get('/api/v1/analytics/priorities').expect(200);
+    expect(response.body.total).toBe(ENTITIES.length);
+    expect(response.body.items).toHaveLength(ENTITIES.length);
+    expect(response.body.items[0].priorityScore).toBeGreaterThanOrEqual(response.body.items[1].priorityScore);
+    expect(response.body.items[0].drivers).toHaveLength(3);
+    expect(response.body.items[0].actionId).toEqual(expect.any(String));
+  });
+
+  it('sorts the catalogue by priority', async () => {
+    const response = await request(app).get('/api/v1/catalog?sort=priority&pageSize=100').expect(200);
+    const priorities = await request(app).get('/api/v1/analytics/priorities').expect(200);
+    const ids = response.body.items.map((entity: { id: string }) => entity.id);
+    expect(ids).toHaveLength(ENTITIES.length);
+    expect(ids).toEqual(priorities.body.items.map((item: { id: string }) => item.id));
+  });
 });
 
 describe('simulation API', () => {
@@ -115,6 +132,45 @@ describe('simulation API', () => {
     const listed = await request(app).get('/api/v1/workspaces').expect(200);
     expect(listed.body.projects.find((item: { id: string }) => item.id === projectId).runs[0].result.seed).toBe('study-seed-42');
     await request(app).delete(`/api/v1/workspaces/${projectId}`).expect(204);
+  });
+
+  it('reads, updates, and prunes a field plan', async () => {
+    const created = await request(app).post('/api/v1/workspaces')
+      .send({ name: 'Lifecycle study', seed: 'seed-9', notes: 'Initial scope.' }).expect(201);
+    const projectId = created.body.project.id as string;
+
+    const detail = await request(app).get(`/api/v1/workspaces/${projectId}`).expect(200);
+    expect(detail.body.project.name).toBe('Lifecycle study');
+
+    const patched = await request(app).patch(`/api/v1/workspaces/${projectId}`)
+      .send({ name: 'Lifecycle study v2', notes: 'Narrowed to the corridor.' }).expect(200);
+    expect(patched.body.project).toMatchObject({ name: 'Lifecycle study v2', notes: 'Narrowed to the corridor.', seed: 'seed-9' });
+
+    await request(app).patch(`/api/v1/workspaces/${projectId}`).send({}).expect(400);
+
+    const run = await request(app).post(`/api/v1/workspaces/${projectId}/runs`).send({ ...body, seed: 'seed-9' }).expect(201);
+    const runId = run.body.project.runs[0].id as string;
+    const pruned = await request(app).delete(`/api/v1/workspaces/${projectId}/runs/${runId}`).expect(200);
+    expect(pruned.body.project.runs).toHaveLength(0);
+
+    await request(app).delete(`/api/v1/workspaces/${projectId}`).expect(204);
+    await request(app).get(`/api/v1/workspaces/${projectId}`).expect(404);
+  });
+});
+
+describe('observation search validation', () => {
+  it('rejects inverted bounds before contacting GBIF', async () => {
+    const response = await request(app).post('/api/v1/observations/search').send({
+      name: 'Panthera tigris', minLatitude: 30, maxLatitude: 5, minLongitude: 65, maxLongitude: 105
+    }).expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects an unknown basis of record', async () => {
+    const response = await request(app).post('/api/v1/observations/search').send({
+      name: 'Panthera tigris', minLatitude: 5, maxLatitude: 30, minLongitude: 65, maxLongitude: 105, basisOfRecord: 'TELEPATHY'
+    }).expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 });
 

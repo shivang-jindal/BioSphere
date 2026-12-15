@@ -42,6 +42,23 @@ export class WorkspaceStore {
     return task;
   }
   async list(): Promise<StudyProject[]> { await this.queue; return (await this.read()).projects; }
+  async get(id: string): Promise<StudyProject> {
+    await this.queue;
+    const project = (await this.read()).projects.find((item) => item.id === id);
+    if (!project) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+    return project;
+  }
+  async patch(id: string, input: { name?: string; seed?: string; notes?: string }): Promise<StudyProject> {
+    return this.update((state) => {
+      const project = state.projects.find((item) => item.id === id);
+      if (!project) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+      if (input.name !== undefined) project.name = input.name;
+      if (input.seed !== undefined) project.seed = input.seed;
+      if (input.notes !== undefined) project.notes = input.notes;
+      project.updatedAt = new Date().toISOString();
+      return project;
+    });
+  }
   async create(input: { name: string; seed: string; notes: string }): Promise<StudyProject> {
     return this.update((state) => {
       if (state.projects.length >= 200) throw Object.assign(new Error('This server has reached its 200-project limit.'), { statusCode: 409, code: 'PROJECT_LIMIT_REACHED' });
@@ -58,6 +75,17 @@ export class WorkspaceStore {
       const now = new Date().toISOString();
       project.runs.unshift({ id: randomUUID(), scenario, result, createdAt: now });
       project.updatedAt = now; return project;
+    });
+  }
+  async removeRun(id: string, runId: string): Promise<StudyProject> {
+    return this.update((state) => {
+      const project = state.projects.find((item) => item.id === id);
+      if (!project) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+      const index = project.runs.findIndex((run) => run.id === runId);
+      if (index < 0) throw Object.assign(new Error('Scenario run not found'), { statusCode: 404, code: 'RUN_NOT_FOUND' });
+      project.runs.splice(index, 1);
+      project.updatedAt = new Date().toISOString();
+      return project;
     });
   }
   async remove(id: string): Promise<void> {

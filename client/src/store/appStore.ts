@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type SortOrder = 'name' | 'risk';
+export type SortOrder = 'name' | 'risk' | 'priority';
 export type Density = 'comfortable' | 'compact';
 
 export interface CatalogFilters {
@@ -15,6 +15,7 @@ export interface CatalogFilters {
 export interface SimulationPrefill {
   action?: string;
   targetId?: string;
+  workspaceId?: string;
 }
 
 interface AppState {

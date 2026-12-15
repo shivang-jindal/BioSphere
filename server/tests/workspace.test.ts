@@ -22,4 +22,31 @@ describe('workspace disk persistence', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('reads, updates, and prunes runs on an existing plan', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'biosphere-workspace-'));
+    const file = join(directory, 'workspace.json');
+    try {
+      const store = new WorkspaceStore(file, false);
+      const project = await store.create({ name: 'Triage study', seed: 'seed-31', notes: 'Initial scope.' });
+      const withRun = await store.addRun(project.id, 'Habitat loss', { impactScore: 44 });
+      const runId = withRun.runs[0]?.id;
+      expect(runId).toBeTruthy();
+
+      const patched = await store.patch(project.id, { name: 'Triage study v2', notes: 'Narrowed to the corridor.' });
+      expect(patched).toMatchObject({ name: 'Triage study v2', notes: 'Narrowed to the corridor.', seed: 'seed-31' });
+
+      const afterRemove = await store.removeRun(project.id, runId ?? '');
+      expect(afterRemove.runs).toHaveLength(0);
+
+      const reloaded = await new WorkspaceStore(file, false).get(project.id);
+      expect(reloaded).toMatchObject({ name: 'Triage study v2', notes: 'Narrowed to the corridor.' });
+      expect(reloaded.runs).toHaveLength(0);
+
+      await expect(store.get('missing-project')).rejects.toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+      await expect(store.removeRun(project.id, 'missing-run')).rejects.toMatchObject({ code: 'RUN_NOT_FOUND' });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

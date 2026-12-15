@@ -28,13 +28,13 @@ The repository is a complete open-source product:
 
 ## Conservation field plans
 
-BioSphere supports scenario comparison for conservation planning. Create a named field plan with a seed and assumptions, run habitat or climate interventions under that seed, and retain/export the modeled report. The bundled species catalogue and simulated outcomes are illustrative; they are not current field observations, population estimates, or conservation recommendations validated by ecologists. Studies are stored in `.data/workspaces.json` (override with `WORKSPACE_FILE`) on the server installation. This file is single-installation storage, not accounts or cloud collaboration.
+BioSphere supports scenario comparison for conservation planning. Create a named field plan with a seed and assumptions, run habitat or climate interventions under that seed, and retain/export the modeled report. Plans can be inspected, renamed, re-scoped, exported whole, and pruned run by run; reopening a saved run in the simulator restores its study seed. The bundled species catalogue and simulated outcomes are illustrative; they are not current field observations, population estimates, or conservation recommendations validated by ecologists. Studies are stored in `.data/workspaces.json` (override with `WORKSPACE_FILE`) on the server installation. This file is single-installation storage, not accounts or cloud collaboration.
 
 ---
 
 ## Current implementation and limits
 
-The GBIF Observations workflow resolves a scientific name and searches up to 100 coordinate-bearing occurrence records in a supplied bounding box and optional year range. Results retain record dates, coordinates, basis of record, dataset identifiers, and source/citation links. GBIF occurrences are records of reported observations, not a census, abundance estimate, or evidence of absence. Sampling effort, taxonomic coverage, and georeferencing vary. The bundled species atlas and intervention simulations are illustrative, not current field data or validated conservation recommendations.
+The GBIF Observations workflow resolves a scientific name and searches up to 100 coordinate-bearing occurrence records in a supplied bounding box, optional year range, and optional basis of record. Results retain record dates, coordinates, basis of record, dataset identifiers, GBIF quality flags, and source/citation links. Each page also carries a derived composition report (datasets, bases, years, flags) and can be exported as JSON or CSV. These facets describe only the displayed page. GBIF occurrences are records of reported observations, not a census, abundance estimate, or evidence of absence. Sampling effort, taxonomic coverage, and georeferencing vary. The bundled species atlas and intervention simulations are illustrative, not current field data or validated conservation recommendations.
 
 Some sections below describe the original product vision and aspirational capabilities. They are not a claim that those functions are implemented. See [SPEC.md](SPEC.md) for the vision and this section for present behavior.
 
@@ -67,6 +67,11 @@ Some sections below describe the original product vision and aspirational capabi
 ### Assistant and integrations
 19. **Intent-aware field ecologist** — focuses species, opens pages, and queues simulations from natural language.
 20. **Structured API** — every capability is available headlessly under `/api/v1`.
+
+### Conservation operations
+21. **Priority triage** — a weighted 0–100 score across extinction risk, habitat health, genetic diversity, population trend, and range shift, with the top drivers and a suggested intervention; the atlas can sort by it.
+22. **Field plan lifecycle** — inspect, rename, re-scope, export, and prune plans and their saved runs; reopen any simulation run in the lab with its study seed.
+23. **Occurrence quality report** — per-page dataset, basis-of-record, year, and GBIF flag facets, a basis-of-record search filter, and CSV/JSON export.
 
 ---
 
@@ -116,12 +121,23 @@ All endpoints are under `/api/v1` and validate input with Zod.
 | `GET` | `/api/v1/catalog` | Search and filter species |
 | `GET` | `/api/v1/catalog/:id` | Detail with history and related species |
 | `GET` | `/api/v1/analytics/summary` | Portfolio analytics |
+| `GET` | `/api/v1/analytics/priorities` | Weighted conservation triage with drivers |
 | `POST` | `/api/v1/simulate` | Run a deterministic intervention |
 | `POST` | `/api/v1/ai/chat` | Field-ecologist reply plus actions |
 | `POST` | `/api/v1/share-links` | Encode a shareable view |
 | `GET` | `/api/v1/share-links/:token` | Decode a shareable view |
+| `POST` | `/api/v1/observations/search` | Search GBIF occurrences in a bounded area |
+| `GET` | `/api/v1/workspaces` | List field plans |
+| `POST` | `/api/v1/workspaces` | Create a field plan |
+| `GET` | `/api/v1/workspaces/:id` | Read one field plan |
+| `PATCH` | `/api/v1/workspaces/:id` | Update a plan's name, seed, or notes |
+| `DELETE` | `/api/v1/workspaces/:id` | Delete a field plan |
+| `POST` | `/api/v1/workspaces/:id/runs` | Run a scenario into a plan |
+| `DELETE` | `/api/v1/workspaces/:id/runs/:runId` | Prune a saved scenario run |
 
-Validation failures return `400` with a machine-readable `issues` array.
+The catalogue accepts `sort=name|risk|priority` alongside its text, category,
+region, status, and pagination filters. Validation failures return `400` with a
+machine-readable `issues` array.
 Unknown routes return a structured `404`, and unexpected failures never leak
 internals.
 
@@ -153,8 +169,9 @@ port; the engine has no I/O and can be imported anywhere.
 ## Testing
 
 The suite covers deterministic generation, filtering, pagination, risk scoring,
-simulation bounds, share-link round-trips, assistant intents, validation, and
-every public endpoint:
+priority triage, occurrence summaries and GBIF query forwarding, field-plan
+lifecycle and disk persistence, simulation bounds, share-link round-trips,
+assistant intents, validation, and every public endpoint:
 
 ```bash
 npm test

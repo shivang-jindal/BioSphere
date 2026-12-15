@@ -71,9 +71,14 @@ export function CatalogPage() {
       category: validValue(searchParams.get('category'), CATEGORIES),
       region: validValue(searchParams.get('region'), REGIONS),
       status: validValue(searchParams.get('status'), STATUSES),
-      sort: searchParams.get('sort') === 'risk' ? ('risk' as const) : ('name' as const)
+      sort:
+        searchParams.get('sort') === 'risk'
+          ? ('risk' as const)
+          : searchParams.get('sort') === 'priority'
+            ? ('priority' as const)
+            : ('name' as const)
     };
-    if (next.q || next.category || next.region || next.status || next.sort === 'risk') setFilters(next);
+    if (next.q || next.category || next.region || next.status || next.sort !== 'name') setFilters(next);
     const requestedPage = Number(searchParams.get('page') ?? '1');
     if (Number.isFinite(requestedPage) && requestedPage > 0) setPage(Math.floor(requestedPage));
     // URL is only read once; subsequent changes are intentionally local + shareable.
@@ -302,6 +307,7 @@ export function CatalogPage() {
               >
                 <option value="name">A → Z</option>
                 <option value="risk">Risk</option>
+                <option value="priority">Priority</option>
               </select>
             </div>
             <button
