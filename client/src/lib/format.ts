@@ -80,7 +80,10 @@ export function downloadCsv(
   rows: Array<Record<string, unknown>>
 ): void {
   const escape = (value: unknown): string => {
-    const text = value === null || value === undefined ? '' : String(value);
+    let text = value === null || value === undefined ? '' : String(value);
+    // Spreadsheet formula injection: Excel/Sheets execute cells starting with
+    // = + - @ (or a tab/CR). Prefix with an apostrophe to force text.
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
   const lines = [
