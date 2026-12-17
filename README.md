@@ -207,3 +207,18 @@ the [Code of Conduct](CODE_OF_CONDUCT.md). Security reports go through
 ## License
 
 [MIT](LICENSE) © 2026 Shivang Jindal
+
+## Firebase
+
+- **Project:** `nexhub-github` (all Nex sites share this project).
+- **Hosting site:** https://biosphere-nex.web.app
+- **Web app:** none registered for this site; reuse the shared web config below.
+- **Web config (public by design - the apiKey is not a secret):**
+  ```js
+  { apiKey: "AIzaSyARiystwHlevMcBQQRtmhn6ABlLz72Dzos", authDomain: "nexhub-github.firebaseapp.com",
+    projectId: "nexhub-github", storageBucket: "nexhub-github.firebasestorage.app", messagingSenderId: "558198861790" }
+  ```
+- **Deploy:** `npm run build`, then `firebase deploy --only hosting:biosphere-nex --project nexhub-github`
+  (requires `{ "hosting": { "site": "biosphere-nex", "public": "client/dist" } }` in `firebase.json`).
+- **Authorized domains:** Firebase console -> Authentication -> Settings -> Authorized domains -> add `biosphere-nex.web.app`.
+- **Project quota:** new Firebase projects cannot be created (the org is at its 9-project limit), so new products get another Hosting site inside an existing project.
