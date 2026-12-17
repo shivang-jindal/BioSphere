@@ -1,6 +1,17 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { ZodError, type ZodTypeAny, type z } from 'zod';
 import type { Logger } from '../logger.js';
+import type { AuthService, AuthenticatedPrincipal } from '../services/auth.service.js';
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      /** Set by `attachPrincipal` when the request carries a valid session. */
+      principal?: AuthenticatedPrincipal;
+    }
+  }
+}
 
 export interface ApiErrorLike extends Error {
   statusCode?: number;
@@ -44,6 +55,40 @@ export function validateQuery<T extends ZodTypeAny>(schema: T): RequestHandler {
     }
     req.query = result.data as unknown as Request['query'];
     (req as Request & { validatedQuery: z.infer<T> }).validatedQuery = result.data;
+    next();
+  };
+}
+
+/** Reads the session from the HTTP-only cookie or a Bearer token. */
+export function sessionTokenOf(req: Request, cookieName: string): string | undefined {
+  const header = req.header('authorization');
+  if (header?.toLowerCase().startsWith('bearer ')) {
+    return header.slice(7).trim();
+  }
+  return req.cookies?.[cookieName];
+}
+
+/**
+ * Resolves the session on every request. Anonymous requests continue without
+ * a principal; routes decide whether that is allowed.
+ */
+export function attachPrincipal(auth: AuthService, cookieName: string): RequestHandler {
+  return asyncHandler(async (req, _res, next) => {
+    const principal = await auth.authenticate(sessionTokenOf(req, cookieName));
+    if (principal) req.principal = principal;
+    next();
+  });
+}
+
+/** Rejects anonymous requests with 401. */
+export function requireAuthenticated(): RequestHandler {
+  return (req, res, next) => {
+    if (!req.principal) {
+      res.status(401).json({
+        error: { code: 'UNAUTHENTICATED', message: 'Sign in to continue.' }
+      });
+      return;
+    }
     next();
   };
 }

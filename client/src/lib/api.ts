@@ -23,18 +23,28 @@ async function parse<T>(response: Response): Promise<T> {
   return payload as T;
 }
 
+/*
+ * `credentials: 'include'` keeps the HTTP-only session cookie flowing on every
+ * call, including the cross-origin setup where the client and API are served
+ * from different ports.
+ */
 export async function apiGet<T>(path: string): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
+    credentials: 'include',
     headers: { accept: 'application/json' }
   });
   return parse<T>(response);
 }
 
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify(body)
+    credentials: 'include',
+    headers: {
+      accept: 'application/json',
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {})
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
   });
   return parse<T>(response);
 }
@@ -42,6 +52,7 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     method: 'PATCH',
+    credentials: 'include',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify(body)
   });
@@ -51,6 +62,7 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
 export async function apiDelete<T = void>(path: string): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     method: 'DELETE',
+    credentials: 'include',
     headers: { accept: 'application/json' }
   });
   if (response.status === 204) return undefined as T;

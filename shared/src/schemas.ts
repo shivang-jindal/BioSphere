@@ -101,6 +101,27 @@ export const shareLinkSchema = z.object({
   page: z.number().int().min(1).optional()
 });
 
+/* -------------------------------------------------------------------------- */
+/* Auth                                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** A Firebase ID token is a JWT; bound its size before any parsing. */
+export const googleSignInSchema = z.object({
+  idToken: z.string().trim().min(20).max(10_000)
+});
+
+export const sessionUserSchema = z.object({
+  id: z.string().min(1),
+  email: z.string().email(),
+  displayName: z.string().min(1).max(120),
+  createdAt: z.string()
+});
+
+/** The payload every auth endpoint returns for a signed-in caller. */
+export const authSessionSchema = z.object({
+  user: sessionUserSchema
+});
+
 export const analyticsSummarySchema = z.object({
   total: z.number().int().nonnegative(),
   byStatus: z.record(z.number().int().nonnegative()),
@@ -136,6 +157,9 @@ export const priorityReportSchema = z.object({
 
 export type PriorityEntry = z.infer<typeof priorityEntrySchema>;
 export type PriorityReport = z.infer<typeof priorityReportSchema>;
+export type GoogleSignIn = z.infer<typeof googleSignInSchema>;
+export type SessionUser = z.infer<typeof sessionUserSchema>;
+export type AuthSession = z.infer<typeof authSessionSchema>;
 
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 export type EntityDetail = z.infer<typeof entityDetailSchema>;

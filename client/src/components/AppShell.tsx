@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
@@ -22,6 +22,7 @@ import {
 import { NAV_ITEMS, PRODUCT } from '@biosphere/shared';
 
 import { apiGet } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { cx } from '../lib/format';
 import type { VersionResponse } from '../lib/types';
 import { useAppStore } from '../store/appStore';
@@ -46,6 +47,36 @@ const PATH_TITLES: Record<string, string> = {
   '/assistant': PRODUCT.assistantNameTitle,
   '/settings': 'Workspace settings'
 };
+
+/** Signed-out visitors get a sign-in link; signed-in ones see who they are. */
+function AccountControl() {
+  const { user, loading, signOut } = useAuth();
+  if (loading) return null;
+
+  if (!user) {
+    return (
+      <Link to="/sign-in" className="btn px-2.5 text-xs">
+        Sign in
+      </Link>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="hidden max-w-40 truncate text-xs text-ink-muted md:block" title={user.email}>
+        {user.displayName}
+      </span>
+      <button
+        type="button"
+        className="btn btn-ghost px-2 text-xs"
+        onClick={() => void signOut()}
+        title={`Sign out ${user.email}`}
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -230,6 +261,7 @@ export function AppShell() {
             </div>
 
             <div className="ml-auto flex items-center gap-2">
+              <AccountControl />
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}

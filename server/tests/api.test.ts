@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { ACTIONS, ENTITIES } from '@biosphere/shared';
 
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { createLogger } from '../src/logger.js';
+import { AuthService } from '../src/services/auth.service.js';
+import { authStore } from '../src/store/authStore.js';
 
 const config = loadConfig({
   NODE_ENV: 'test',
@@ -100,6 +102,14 @@ describe('simulation API', () => {
     horizonHours: 24
   };
 
+  // Saved field plans are per-account data; the simulator itself is public.
+  let cookie: string;
+  beforeAll(async () => {
+    const user = await authStore.upsertUser({ email: 'api-test@example.com', displayName: 'API Test' });
+    const session = await new AuthService(authStore, 1).createSession(user.id);
+    cookie = `biosphere_session=${session.token}`;
+  });
+
   it('creates a deterministic simulation', async () => {
     const firstRun = await request(app).post('/api/v1/simulate').send(body).expect(201);
     const secondRun = await request(app).post('/api/v1/simulate').send(body).expect(201);
@@ -122,39 +132,39 @@ describe('simulation API', () => {
   });
 
   it('persists a seeded study and its simulation report', async () => {
-    const created = await request(app).post('/api/v1/workspaces')
+    const created = await request(app).post('/api/v1/workspaces').set('Cookie', cookie)
       .send({ name: 'Repeatable study', seed: 'study-seed-42', notes: 'Keep assumptions with the result.' }).expect(201);
     const projectId = created.body.project.id as string;
-    const saved = await request(app).post(`/api/v1/workspaces/${projectId}/runs`)
+    const saved = await request(app).post(`/api/v1/workspaces/${projectId}/runs`).set('Cookie', cookie)
       .send({ ...body, seed: 'study-seed-42' }).expect(201);
     expect(saved.body.project.runs).toHaveLength(1);
     expect(saved.body.result.seed).toBe('study-seed-42');
-    const listed = await request(app).get('/api/v1/workspaces').expect(200);
+    const listed = await request(app).get('/api/v1/workspaces').set('Cookie', cookie).expect(200);
     expect(listed.body.projects.find((item: { id: string }) => item.id === projectId).runs[0].result.seed).toBe('study-seed-42');
-    await request(app).delete(`/api/v1/workspaces/${projectId}`).expect(204);
+    await request(app).delete(`/api/v1/workspaces/${projectId}`).set('Cookie', cookie).expect(204);
   });
 
   it('reads, updates, and prunes a field plan', async () => {
-    const created = await request(app).post('/api/v1/workspaces')
+    const created = await request(app).post('/api/v1/workspaces').set('Cookie', cookie)
       .send({ name: 'Lifecycle study', seed: 'seed-9', notes: 'Initial scope.' }).expect(201);
     const projectId = created.body.project.id as string;
 
-    const detail = await request(app).get(`/api/v1/workspaces/${projectId}`).expect(200);
+    const detail = await request(app).get(`/api/v1/workspaces/${projectId}`).set('Cookie', cookie).expect(200);
     expect(detail.body.project.name).toBe('Lifecycle study');
 
-    const patched = await request(app).patch(`/api/v1/workspaces/${projectId}`)
+    const patched = await request(app).patch(`/api/v1/workspaces/${projectId}`).set('Cookie', cookie)
       .send({ name: 'Lifecycle study v2', notes: 'Narrowed to the corridor.' }).expect(200);
     expect(patched.body.project).toMatchObject({ name: 'Lifecycle study v2', notes: 'Narrowed to the corridor.', seed: 'seed-9' });
 
-    await request(app).patch(`/api/v1/workspaces/${projectId}`).send({}).expect(400);
+    await request(app).patch(`/api/v1/workspaces/${projectId}`).set('Cookie', cookie).send({}).expect(400);
 
-    const run = await request(app).post(`/api/v1/workspaces/${projectId}/runs`).send({ ...body, seed: 'seed-9' }).expect(201);
+    const run = await request(app).post(`/api/v1/workspaces/${projectId}/runs`).set('Cookie', cookie).send({ ...body, seed: 'seed-9' }).expect(201);
     const runId = run.body.project.runs[0].id as string;
-    const pruned = await request(app).delete(`/api/v1/workspaces/${projectId}/runs/${runId}`).expect(200);
+    const pruned = await request(app).delete(`/api/v1/workspaces/${projectId}/runs/${runId}`).set('Cookie', cookie).expect(200);
     expect(pruned.body.project.runs).toHaveLength(0);
 
-    await request(app).delete(`/api/v1/workspaces/${projectId}`).expect(204);
-    await request(app).get(`/api/v1/workspaces/${projectId}`).expect(404);
+    await request(app).delete(`/api/v1/workspaces/${projectId}`).set('Cookie', cookie).expect(204);
+    await request(app).get(`/api/v1/workspaces/${projectId}`).set('Cookie', cookie).expect(404);
   });
 });
 

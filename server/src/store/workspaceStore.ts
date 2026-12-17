@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 export interface StudyProject {
   id: string; name: string; seed: string; notes: string;
+  /** Account that created the plan. Null for plans saved before sign-in existed. */
+  ownerId?: string | null;
   createdAt: string; updatedAt: string;
   runs: Array<{ id: string; scenario: string; result: unknown; createdAt: string }>;
 }
@@ -41,17 +43,30 @@ export class WorkspaceStore {
     this.queue = task.catch(() => undefined);
     return task;
   }
-  async list(): Promise<StudyProject[]> { await this.queue; return (await this.read()).projects; }
-  async get(id: string): Promise<StudyProject> {
-    await this.queue;
-    const project = (await this.read()).projects.find((item) => item.id === id);
-    if (!project) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+  /**
+   * Finds a plan, optionally scoped to its owner. A record owned by someone
+   * else is reported as missing, never as forbidden, so the API cannot be used
+   * to probe for the existence of foreign ids.
+   */
+  private findProject(state: StoreFile, id: string, ownerId?: string): StudyProject {
+    const project = state.projects.find((item) => item.id === id);
+    if (!project || (ownerId !== undefined && project.ownerId !== ownerId)) {
+      throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+    }
     return project;
   }
-  async patch(id: string, input: { name?: string; seed?: string; notes?: string }): Promise<StudyProject> {
+  async list(ownerId?: string): Promise<StudyProject[]> {
+    await this.queue;
+    const projects = (await this.read()).projects;
+    return ownerId === undefined ? projects : projects.filter((project) => project.ownerId === ownerId);
+  }
+  async get(id: string, ownerId?: string): Promise<StudyProject> {
+    await this.queue;
+    return this.findProject(await this.read(), id, ownerId);
+  }
+  async patch(id: string, input: { name?: string; seed?: string; notes?: string }, ownerId?: string): Promise<StudyProject> {
     return this.update((state) => {
-      const project = state.projects.find((item) => item.id === id);
-      if (!project) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+      const project = this.findProject(state, id, ownerId);
       if (input.name !== undefined) project.name = input.name;
       if (input.seed !== undefined) project.seed = input.seed;
       if (input.notes !== undefined) project.notes = input.notes;
@@ -59,28 +74,26 @@ export class WorkspaceStore {
       return project;
     });
   }
-  async create(input: { name: string; seed: string; notes: string }): Promise<StudyProject> {
+  async create(input: { name: string; seed: string; notes: string }, ownerId?: string): Promise<StudyProject> {
     return this.update((state) => {
       if (state.projects.length >= 200) throw Object.assign(new Error('This server has reached its 200-project limit.'), { statusCode: 409, code: 'PROJECT_LIMIT_REACHED' });
       const now = new Date().toISOString();
-      const project = { id: randomUUID(), ...input, createdAt: now, updatedAt: now, runs: [] };
+      const project = { id: randomUUID(), ...input, ownerId: ownerId ?? null, createdAt: now, updatedAt: now, runs: [] };
       state.projects.unshift(project); return project;
     });
   }
-  async addRun(id: string, scenario: string, result: unknown): Promise<StudyProject> {
+  async addRun(id: string, scenario: string, result: unknown, ownerId?: string): Promise<StudyProject> {
     return this.update((state) => {
-      const project = state.projects.find((item) => item.id === id);
-      if (!project) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+      const project = this.findProject(state, id, ownerId);
       if (project.runs.length >= 250) throw Object.assign(new Error('This project has reached its 250-run limit.'), { statusCode: 409, code: 'RUN_LIMIT_REACHED' });
       const now = new Date().toISOString();
       project.runs.unshift({ id: randomUUID(), scenario, result, createdAt: now });
       project.updatedAt = now; return project;
     });
   }
-  async removeRun(id: string, runId: string): Promise<StudyProject> {
+  async removeRun(id: string, runId: string, ownerId?: string): Promise<StudyProject> {
     return this.update((state) => {
-      const project = state.projects.find((item) => item.id === id);
-      if (!project) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
+      const project = this.findProject(state, id, ownerId);
       const index = project.runs.findIndex((run) => run.id === runId);
       if (index < 0) throw Object.assign(new Error('Scenario run not found'), { statusCode: 404, code: 'RUN_NOT_FOUND' });
       project.runs.splice(index, 1);
@@ -88,11 +101,10 @@ export class WorkspaceStore {
       return project;
     });
   }
-  async remove(id: string): Promise<void> {
+  async remove(id: string, ownerId?: string): Promise<void> {
     await this.update((state) => {
-      const index = state.projects.findIndex((item) => item.id === id);
-      if (index < 0) throw Object.assign(new Error('Project not found'), { statusCode: 404, code: 'PROJECT_NOT_FOUND' });
-      state.projects.splice(index, 1);
+      this.findProject(state, id, ownerId);
+      state.projects = state.projects.filter((project) => project.id !== id);
     });
   }
 }

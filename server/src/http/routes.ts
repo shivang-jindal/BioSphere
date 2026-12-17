@@ -10,7 +10,7 @@ import {
   type CatalogQuery
 } from '@biosphere/shared';
 
-import { asyncHandler, validateBody, validateQuery } from './middleware.js';
+import { asyncHandler, requireAuthenticated, validateBody, validateQuery } from './middleware.js';
 import { workspaceStore } from '../store/workspaceStore.js';
 import { searchOccurrences } from '../providers/gbif.js';
 import {
@@ -62,7 +62,15 @@ apiRouter.get('/v1/analytics/priorities', (_req, res) => {
 const occurrenceInput = z.object({ name: z.string().trim().min(2).max(120), minLatitude: z.number().min(-90).max(90), maxLatitude: z.number().min(-90).max(90), minLongitude: z.number().min(-180).max(180), maxLongitude: z.number().min(-180).max(180), yearFrom: z.number().int().min(1800).max(new Date().getUTCFullYear()).optional(), yearTo: z.number().int().min(1800).max(new Date().getUTCFullYear()).optional(), basisOfRecord: z.enum(BASIS_OF_RECORD_VALUES).optional(), offset: z.number().int().min(0).max(100_000).default(0), projectId: z.string().uuid().optional() }).refine((value) => value.minLatitude < value.maxLatitude && value.minLongitude < value.maxLongitude && (value.yearFrom === undefined || value.yearTo === undefined || value.yearFrom <= value.yearTo), 'Bounds and year range must be ordered.');
 apiRouter.post('/v1/observations/search', validateBody(occurrenceInput), asyncHandler(async (req, res) => {
   const { projectId, ...input } = req.body; const result = await searchOccurrences(input);
-  if (projectId) await workspaceStore.addRun(projectId, `GBIF occurrences: ${result.taxon.scientificName}`, result);
+  if (projectId) {
+    // The search itself is public; saving its report into a field plan is not.
+    const principal = req.principal;
+    if (!principal) {
+      res.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in to save a search to a field plan.' } });
+      return;
+    }
+    await workspaceStore.addRun(projectId, `GBIF occurrences: ${result.taxon.scientificName}`, result, principal.user.id);
+  }
   res.status(201).json({ result, saved: Boolean(projectId) });
 }));
 
@@ -72,39 +80,44 @@ const projectInput = z.object({
   notes: z.string().trim().max(2000).default('')
 });
 
-apiRouter.get('/v1/workspaces', asyncHandler(async (_req, res) => {
-  res.json({ projects: await workspaceStore.list() });
+/*
+ * Saved field plans are per-account data: every route below requires a
+ * signed-in caller and only ever touches that caller's plans. The simulator,
+ * catalogue, observations search, share links and assistant stay public.
+ */
+apiRouter.get('/v1/workspaces', requireAuthenticated(), asyncHandler(async (req, res) => {
+  res.json({ projects: await workspaceStore.list(req.principal!.user.id) });
 }));
 
-apiRouter.post('/v1/workspaces', validateBody(projectInput), asyncHandler(async (req, res) => {
-  res.status(201).json({ project: await workspaceStore.create(req.body) });
+apiRouter.post('/v1/workspaces', requireAuthenticated(), validateBody(projectInput), asyncHandler(async (req, res) => {
+  res.status(201).json({ project: await workspaceStore.create(req.body, req.principal!.user.id) });
 }));
 
-apiRouter.get('/v1/workspaces/:id', asyncHandler(async (req, res) => {
-  res.json({ project: await workspaceStore.get(req.params.id ?? '') });
+apiRouter.get('/v1/workspaces/:id', requireAuthenticated(), asyncHandler(async (req, res) => {
+  res.json({ project: await workspaceStore.get(req.params.id ?? '', req.principal!.user.id) });
 }));
 
 const projectPatchInput = projectInput
   .partial()
   .refine((value) => Object.values(value).some((field) => field !== undefined), 'Provide at least one field to update.');
 
-apiRouter.patch('/v1/workspaces/:id', validateBody(projectPatchInput), asyncHandler(async (req, res) => {
-  res.json({ project: await workspaceStore.patch(req.params.id ?? '', req.body) });
+apiRouter.patch('/v1/workspaces/:id', requireAuthenticated(), validateBody(projectPatchInput), asyncHandler(async (req, res) => {
+  res.json({ project: await workspaceStore.patch(req.params.id ?? '', req.body, req.principal!.user.id) });
 }));
 
-apiRouter.delete('/v1/workspaces/:id', asyncHandler(async (req, res) => {
-  await workspaceStore.remove(req.params.id ?? '');
+apiRouter.delete('/v1/workspaces/:id', requireAuthenticated(), asyncHandler(async (req, res) => {
+  await workspaceStore.remove(req.params.id ?? '', req.principal!.user.id);
   res.status(204).end();
 }));
 
-apiRouter.post('/v1/workspaces/:id/runs', validateBody(simulationRequestSchema), asyncHandler(async (req, res) => {
+apiRouter.post('/v1/workspaces/:id/runs', requireAuthenticated(), validateBody(simulationRequestSchema), asyncHandler(async (req, res) => {
   const result = simulate(req.body);
-  const project = await workspaceStore.addRun(req.params.id ?? '', result.actionLabel, result);
+  const project = await workspaceStore.addRun(req.params.id ?? '', result.actionLabel, result, req.principal!.user.id);
   res.status(201).json({ project, result });
 }));
 
-apiRouter.delete('/v1/workspaces/:id/runs/:runId', asyncHandler(async (req, res) => {
-  res.json({ project: await workspaceStore.removeRun(req.params.id ?? '', req.params.runId ?? '') });
+apiRouter.delete('/v1/workspaces/:id/runs/:runId', requireAuthenticated(), asyncHandler(async (req, res) => {
+  res.json({ project: await workspaceStore.removeRun(req.params.id ?? '', req.params.runId ?? '', req.principal!.user.id) });
 }));
 
 apiRouter.post(
