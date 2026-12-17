@@ -1,3 +1,4 @@
+import { LogoMark } from './LogoMark';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -152,7 +153,7 @@ export function AppShell() {
       >
         <div className={cx('flex h-16 items-center gap-2.5 border-b border-line px-4', collapsed && 'justify-center px-2')}>
           <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500">
-            <Leaf className="h-5 w-5 text-ink-on-accent" />
+            <LogoMark />
             <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-300 ring-2 ring-surface-sunken" />
           </div>
           {!collapsed ? (
