@@ -155,6 +155,92 @@ export const priorityReportSchema = z.object({
   items: z.array(priorityEntrySchema)
 });
 
+/* -------------------------------------------------------------------------- */
+/* Risk explanation, ecosystem timeline, field report                          */
+/* -------------------------------------------------------------------------- */
+
+export const RISK_BANDS = ['nominal', 'watch', 'elevated', 'critical'] as const;
+export const ECOSYSTEM_EVENT_KINDS = ['boom', 'bust', 'recovery', 'decline'] as const;
+export const REPORT_FORMATS = ['markdown', 'json'] as const;
+
+/** One explanatory factor behind a species' extinction-risk index. */
+export const riskDriverSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  /** Share of the explained risk assigned to this factor (0–1). */
+  weight: z.number().min(0).max(1),
+  /** Normalised pressure of the factor (0 = none, 1 = maximal). */
+  pressure: z.number().min(0).max(1),
+  /** Points of the 0–100 risk index attributed to this factor. */
+  contribution: z.number().min(0).max(100),
+  detail: z.string().min(1)
+});
+
+export const riskBreakdownSchema = z.object({
+  entityId: z.string().min(1),
+  name: z.string().min(1),
+  status: z.enum(STATUSES),
+  totalRisk: z.number().min(0).max(100),
+  band: z.enum(RISK_BANDS),
+  drivers: z.array(riskDriverSchema).min(1),
+  /** Points of the index that are not currently explained by pressure. */
+  recoveryHeadroom: z.number().min(0).max(100),
+  summary: z.string().min(1)
+});
+
+export const ecosystemEventSchema = z.object({
+  kind: z.enum(ECOSYSTEM_EVENT_KINDS),
+  entityId: z.string().min(1),
+  entityName: z.string().min(1),
+  detail: z.string().min(1)
+});
+
+export const ecosystemPointSchema = z.object({
+  index: z.number().int().nonnegative(),
+  label: z.string().min(1),
+  populationIndex: z.number().min(0).max(100),
+  habitatIndex: z.number().min(0).max(100),
+  riskIndex: z.number().min(0).max(100),
+  diversityIndex: z.number().min(0).max(100),
+  endangeredCount: z.number().int().nonnegative(),
+  events: z.array(ecosystemEventSchema)
+});
+
+export const ecosystemTimelineSchema = z.object({
+  periods: z.number().int().min(2).max(48),
+  trend: z.enum(['recovering', 'stable', 'declining']),
+  averageRisk: z.number().min(0).max(100),
+  points: z.array(ecosystemPointSchema).min(2)
+});
+
+export const timelineQuerySchema = z.object({
+  periods: z.coerce.number().int().min(2).max(48).default(24)
+});
+
+export const reportQuerySchema = z.object({
+  format: z.enum(REPORT_FORMATS).default('markdown')
+});
+
+export const fieldReportSchema = z.object({
+  entityId: z.string().min(1),
+  name: z.string().min(1),
+  format: z.enum(REPORT_FORMATS),
+  filename: z.string().min(1),
+  contentType: z.string().min(1),
+  content: z.string().min(1),
+  generatedAt: z.string()
+});
+
+export type RiskDriver = z.infer<typeof riskDriverSchema>;
+export type RiskBreakdown = z.infer<typeof riskBreakdownSchema>;
+export type EcosystemEvent = z.infer<typeof ecosystemEventSchema>;
+export type EcosystemPoint = z.infer<typeof ecosystemPointSchema>;
+export type EcosystemTimeline = z.infer<typeof ecosystemTimelineSchema>;
+export type TimelineQuery = z.infer<typeof timelineQuerySchema>;
+export type ReportFormat = (typeof REPORT_FORMATS)[number];
+export type ReportQuery = z.infer<typeof reportQuerySchema>;
+export type FieldReport = z.infer<typeof fieldReportSchema>;
+
 export type PriorityEntry = z.infer<typeof priorityEntrySchema>;
 export type PriorityReport = z.infer<typeof priorityReportSchema>;
 export type GoogleSignIn = z.infer<typeof googleSignInSchema>;

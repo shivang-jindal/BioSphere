@@ -20,6 +20,7 @@ import {
 
 import { ACTIONS, CATEGORIES, METRICS, PIPELINE, PRODUCT, STATUSES } from '@biosphere/shared';
 
+import { EcosystemTimelinePanel } from '../components/EcosystemTimeline';
 import { SeedStudio } from '../components/SeedStudio';
 import { Sparkline } from '../components/Sparkline';
 import { WorldCard } from '../components/WorldCard';
@@ -193,6 +194,8 @@ export function OverviewPage() {
           </div>
         ) : null}
       </section>
+
+      <EcosystemTimelinePanel />
 
       <Panel
         title="Conservation priorities"

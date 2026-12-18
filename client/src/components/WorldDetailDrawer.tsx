@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Copy, Download, FlaskConical, GitBranch, Share2, X } from 'lucide-react';
+import { Check, Copy, Download, FileText, FlaskConical, GitBranch, Share2, X } from 'lucide-react';
 
 import { METRICS, PRODUCT } from '@biosphere/shared';
 
-import { apiGet, apiPost } from '../lib/api';
-import { copyText, cx, downloadJson, formatMetric, riskBand, statusTone } from '../lib/format';
-import type { EntityDetail, ShareLinkResponse } from '../lib/types';
+import { apiGet, apiPost, apiText } from '../lib/api';
+import { copyText, cx, downloadJson, downloadText, formatMetric, riskBand, statusTone } from '../lib/format';
+import type { EntityDetail, RiskBreakdown, ShareLinkResponse } from '../lib/types';
 import { useAppStore } from '../store/appStore';
 import { useToast } from './Toast';
 import { Sparkline } from './Sparkline';
 import { WorldGlobe } from './WorldGlobe';
 import { ErrorNote, MetricBar, RiskMeter, Spinner } from './ui';
+
+const DRIVER_TONES = ['bg-rose-400', 'bg-amber-400', 'bg-sky-400', 'bg-brand-400', 'bg-violet-400'] as const;
+
+const BAND_TONES: Record<RiskBreakdown['band'], string> = {
+  critical: 'text-rose-300',
+  elevated: 'text-amber-300',
+  watch: 'text-sky-300',
+  nominal: 'text-emerald-300'
+};
 
 export function WorldDetailDrawer({ entityId, onClose }: { entityId: string | null; onClose: () => void }) {
   const navigate = useNavigate();
@@ -30,6 +39,12 @@ export function WorldDetailDrawer({ entityId, onClose }: { entityId: string | nu
     enabled: Boolean(entityId)
   });
 
+  const breakdown = useQuery({
+    queryKey: ['world', entityId, 'risk-breakdown'],
+    queryFn: () => apiGet<RiskBreakdown>(`/catalog/${encodeURIComponent(entityId ?? '')}/risk-breakdown`),
+    enabled: Boolean(entityId)
+  });
+
   const share = useMutation({
     mutationFn: (id: string) => apiPost<ShareLinkResponse>('/share-links', { entityId: id }),
     onSuccess: async (data) => {
@@ -42,6 +57,16 @@ export function WorldDetailDrawer({ entityId, onClose }: { entityId: string | nu
       });
     },
     onError: (error: Error) => addToast({ type: 'error', title: 'Could not create link', message: error.message })
+  });
+
+  const report = useMutation({
+    mutationFn: async (id: string) => {
+      const markdown = await apiText(`/catalog/${encodeURIComponent(id)}/report?format=markdown`);
+      downloadText(`${id}-field-report.md`, markdown, 'text/markdown;charset=utf-8');
+    },
+    onSuccess: () =>
+      addToast({ type: 'success', title: 'Field report exported', message: 'Markdown report downloaded.' }),
+    onError: (error: Error) => addToast({ type: 'error', title: 'Could not export report', message: error.message })
   });
 
   useEffect(() => {
@@ -85,6 +110,16 @@ export function WorldDetailDrawer({ entityId, onClose }: { entityId: string | nu
               aria-label="Create share link"
             >
               <Share2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => entity && report.mutate(entity.id)}
+              disabled={!entity || report.isPending}
+              title="Download a Markdown field report"
+              className="btn btn-ghost px-2"
+              aria-label="Export field report"
+            >
+              <FileText className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -177,6 +212,58 @@ export function WorldDetailDrawer({ entityId, onClose }: { entityId: string | nu
                     <MetricBar key={metric.key} metric={metric} value={entity.metrics[metric.key] ?? 0} />
                   ))}
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-line bg-surface p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">Why this risk?</h3>
+                    <p className="text-2xs text-ink-muted">
+                      Weighted explanation of the extinction-risk index{breakdown.data ? ` · ${breakdown.data.totalRisk}/100` : ''}.
+                    </p>
+                  </div>
+                  {breakdown.data ? (
+                    <span className={cx('chip capitalize', BAND_TONES[breakdown.data.band])}>{breakdown.data.band}</span>
+                  ) : null}
+                </div>
+                {breakdown.isPending ? (
+                  <Spinner label="Attributing risk…" />
+                ) : breakdown.isError ? (
+                  <div className="mt-3">
+                    <ErrorNote message={(breakdown.error as Error).message} onRetry={() => breakdown.refetch()} />
+                  </div>
+                ) : breakdown.data ? (
+                  <>
+                    <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-white/5" aria-hidden="true">
+                      {breakdown.data.drivers.map((driver, index) => (
+                        <span
+                          key={driver.key}
+                          className={DRIVER_TONES[index % DRIVER_TONES.length]}
+                          style={{ width: `${(driver.contribution / Math.max(1, breakdown.data.totalRisk)) * 100}%` }}
+                        />
+                      ))}
+                    </div>
+                    <ul className="mt-3 space-y-2">
+                      {breakdown.data.drivers.map((driver, index) => (
+                        <li key={driver.key}>
+                          <div className="flex items-center justify-between gap-2 text-2xs">
+                            <span className="flex items-center gap-1.5 text-ink-muted">
+                              <span className={cx('h-2 w-2 rounded-full', DRIVER_TONES[index % DRIVER_TONES.length])} aria-hidden="true" />
+                              {driver.label}
+                            </span>
+                            <span className="font-mono text-ink">
+                              {driver.contribution} pts · {Math.round(driver.weight * 100)}%
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-3xs leading-relaxed text-ink-faint">{driver.detail}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 border-t border-line pt-2 text-2xs leading-relaxed text-ink-muted">
+                      {breakdown.data.summary}
+                    </p>
+                  </>
+                ) : null}
               </div>
 
               <div className="rounded-xl border border-line bg-surface p-4">

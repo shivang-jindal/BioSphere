@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, CATEGORIES, ENTITIES, analyticsSummarySchema, chatResponseSchema, entityDetailSchema, priorityReportSchema, simulationResultSchema } from '@biosphere/shared';
+import {
+  ACTIONS,
+  CATEGORIES,
+  ENTITIES,
+  METRICS,
+  analyticsSummarySchema,
+  chatResponseSchema,
+  ecosystemTimelineSchema,
+  entityDetailSchema,
+  fieldReportSchema,
+  priorityReportSchema,
+  riskBreakdownSchema,
+  simulationResultSchema
+} from '@biosphere/shared';
 
 import {
   analyticsSummary,
   createRng,
   decodeShareLink,
+  ecosystemTimeline,
   encodeShareLink,
   getEntityDetail,
   hashSeed,
@@ -12,8 +26,10 @@ import {
   priorityReport,
   priorityScore,
   respondToChat,
+  riskBreakdown,
   riskScore,
-  simulate
+  simulate,
+  speciesFieldReport
 } from '../src/domain/engine.js';
 
 const target = ENTITIES[0];
@@ -179,6 +195,91 @@ describe('share links', () => {
 
   it('rejects invalid tokens', () => {
     expect(() => decodeShareLink('garbage')).toThrowError(/not valid/);
+  });
+});
+
+describe('extinction-risk explanation', () => {
+  it('decomposes exactly the reported risk into weighted drivers', () => {
+    const breakdown = riskBreakdown(target.id);
+    expect(riskBreakdownSchema.safeParse(breakdown).success).toBe(true);
+    expect(breakdown.entityId).toBe(target.id);
+    expect(breakdown.drivers).toHaveLength(5);
+    const sum = breakdown.drivers.reduce((total, driver) => total + driver.contribution, 0);
+    expect(sum).toBeCloseTo(breakdown.totalRisk, 5);
+    expect(breakdown.totalRisk).toBe(target.metrics.extinctionRisk);
+    expect(breakdown.recoveryHeadroom).toBeCloseTo(100 - breakdown.totalRisk, 5);
+    expect(breakdown.drivers[0]!.contribution).toBeGreaterThanOrEqual(breakdown.drivers[1]!.contribution);
+  });
+
+  it('is deterministic and explains every driver', () => {
+    expect(riskBreakdown(target.id)).toEqual(riskBreakdown(target.id));
+    const breakdown = riskBreakdown(target.id);
+    for (const driver of breakdown.drivers) {
+      expect(driver.detail.length).toBeGreaterThan(10);
+      expect(driver.weight).toBeGreaterThan(0);
+      expect(driver.weight).toBeLessThanOrEqual(1);
+      expect(driver.pressure).toBeGreaterThanOrEqual(0);
+      expect(driver.pressure).toBeLessThanOrEqual(1);
+    }
+    expect(breakdown.summary).toContain(target.name);
+  });
+
+  it('throws a typed 404 for unknown ids', () => {
+    expect(() => riskBreakdown('missing-species')).toThrowError(/No species/);
+  });
+});
+
+describe('ecosystem timeline', () => {
+  it('projects every requested epoch deterministically', () => {
+    const timeline = ecosystemTimeline(12);
+    expect(ecosystemTimelineSchema.safeParse(timeline).success).toBe(true);
+    expect(timeline.points).toHaveLength(12);
+    expect(timeline.periods).toBe(12);
+    expect(timeline.points[0]?.index).toBe(0);
+    expect(timeline.points[11]?.label).toBe('T-0');
+    expect(ecosystemTimeline(12)).toEqual(timeline);
+  });
+
+  it('keeps every index inside 0–100 and reports notable events', () => {
+    const timeline = ecosystemTimeline(24);
+    expect(timeline.points[0]?.events).toHaveLength(0);
+    for (const point of timeline.points) {
+      for (const value of [point.populationIndex, point.habitatIndex, point.riskIndex, point.diversityIndex]) {
+        expect(value).toBeGreaterThanOrEqual(0);
+        expect(value).toBeLessThanOrEqual(100);
+      }
+      expect(point.endangeredCount).toBeGreaterThanOrEqual(0);
+      expect(point.endangeredCount).toBeLessThanOrEqual(ENTITIES.length);
+      expect(point.events.length).toBeLessThanOrEqual(2);
+    }
+    expect(timeline.points.some((point) => point.events.length > 0)).toBe(true);
+  });
+
+  it('rejects an out-of-range period count', () => {
+    expect(() => ecosystemTimeline(1)).toThrowError(/periods/);
+    expect(() => ecosystemTimeline(49)).toThrowError(/periods/);
+  });
+});
+
+describe('field report', () => {
+  it('renders a markdown report with the risk explanation and metrics', () => {
+    const report = speciesFieldReport(target.id, 'markdown');
+    expect(fieldReportSchema.safeParse(report).success).toBe(true);
+    expect(report.filename).toBe(`${target.id}-field-report.md`);
+    expect(report.contentType).toContain('text/markdown');
+    for (const metric of METRICS) expect(report.content).toContain(metric.label);
+    expect(report.content).toContain('Extinction-risk explanation');
+    expect(report.content).toContain(target.name);
+    expect(report.content).toContain('Provenance');
+  });
+
+  it('renders a machine-readable JSON report', () => {
+    const report = speciesFieldReport(target.id, 'json');
+    const payload = JSON.parse(report.content) as { entity: { id: string }; riskBreakdown: { totalRisk: number } };
+    expect(fieldReportSchema.safeParse(report).success).toBe(true);
+    expect(report.contentType).toContain('application/json');
+    expect(payload.entity.id).toBe(target.id);
+    expect(payload.riskBreakdown.totalRisk).toBe(target.metrics.extinctionRisk);
   });
 });
 

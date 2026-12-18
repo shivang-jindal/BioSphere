@@ -21,18 +21,27 @@ import {
   STATUS_RISK,
   analyticsSummarySchema,
   chatResponseSchema,
+  ecosystemTimelineSchema,
   entityDetailSchema,
+  fieldReportSchema,
   priorityReportSchema,
+  riskBreakdownSchema,
   shareLinkSchema,
   simulationResultSchema,
   type AnalyticsSummary,
   type CatalogEntity,
+  type CatalogMetric,
   type CatalogQuery,
   type ChatRequest,
   type ChatResponse,
+  type EcosystemPoint,
+  type EcosystemTimeline,
   type EntityDetail,
+  type FieldReport,
   type PriorityEntry,
   type PriorityReport,
+  type ReportFormat,
+  type RiskBreakdown,
   type ShareLink,
   type SimulationRequest,
   type SimulationResult
@@ -276,6 +285,348 @@ export function priorityReport(): PriorityReport {
     total: items.length,
     averagePriority: round(items.reduce((sum, item) => sum + item.priorityScore, 0) / Math.max(1, items.length)),
     items
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Extinction-risk explanation                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * How much each pressure counts toward the explained risk index. Status sets
+ * the baseline, then the pressures that make a population fragile even when
+ * its current risk looks moderate.
+ */
+const RISK_DRIVER_WEIGHTS = {
+  status: 0.3,
+  habitat: 0.2,
+  genetics: 0.2,
+  trend: 0.2,
+  range: 0.1
+} as const;
+
+type RiskDriverKey = keyof typeof RISK_DRIVER_WEIGHTS;
+
+const RISK_DRIVER_LABELS: Record<RiskDriverKey, string> = {
+  status: 'Conservation status',
+  habitat: 'Habitat health',
+  genetics: 'Genetic diversity',
+  trend: 'Population trend',
+  range: 'Range shift'
+};
+
+function riskBandLabel(risk: number): 'nominal' | 'watch' | 'elevated' | 'critical' {
+  if (risk >= 70) return 'critical';
+  if (risk >= 45) return 'elevated';
+  if (risk >= 25) return 'watch';
+  return 'nominal';
+}
+
+/** Normalised 0–1 pressure per driver, derived from the species' own metrics. */
+function riskDriverPressure(entity: CatalogEntity): Record<RiskDriverKey, number> {
+  const metrics = entity.metrics;
+  return {
+    status: clamp(STATUS_RISK[entity.status] ?? 18, 0, 100) / 100,
+    habitat: clamp(100 - (metrics.habitatHealth ?? 100), 0, 100) / 100,
+    genetics: clamp(100 - (metrics.geneticDiversity ?? 100), 0, 100) / 100,
+    trend: clamp((6 - (metrics.populationTrend ?? 0)) / 30, 0, 1),
+    range: clamp((metrics.rangeShiftKm ?? 0) / 300, 0, 1)
+  };
+}
+
+function riskDriverDetail(entity: CatalogEntity, key: RiskDriverKey): string {
+  const metrics = entity.metrics;
+  if (key === 'status') {
+    return `${entity.status} populations begin from a ${STATUS_RISK[entity.status] ?? 18}/100 baseline before local pressures are applied.`;
+  }
+  if (key === 'habitat') return `Habitat health is ${round(metrics.habitatHealth ?? 0)}%, so ${round(100 - (metrics.habitatHealth ?? 0))}% of carrying capacity is under pressure.`;
+  if (key === 'genetics') return `Genetic diversity is ${round(metrics.geneticDiversity ?? 0)}%, limiting adaptive potential and genetic rescue.`;
+  if (key === 'trend') {
+    const trend = metrics.populationTrend ?? 0;
+    return `Population trend is ${trend > 0 ? '+' : ''}${round(trend)}% per year; ${trend < 0 ? 'a decline compounds into extinction debt' : 'growth offsets part of the pressure'}.`;
+  }
+  return `The range has shifted ${round(metrics.rangeShiftKm ?? 0)} km, testing the modelled dispersal envelope.`;
+}
+
+/**
+ * Decompose a species' extinction-risk index into weighted, human-readable
+ * drivers. Contributions always sum to the reported total, so the breakdown is
+ * an explanation of the number, not a separate guess.
+ */
+export function riskBreakdown(id: string): RiskBreakdown {
+  const entity = findEntity(id);
+  if (!entity) {
+    throw new ApiError(`No ${PRODUCT.entitySingular} matches "${id}"`, 404, 'ENTITY_NOT_FOUND');
+  }
+
+  const totalRisk = round(clamp(entity.metrics.extinctionRisk ?? 0), 1);
+  const pressure = riskDriverPressure(entity);
+  const keys = Object.keys(RISK_DRIVER_WEIGHTS) as RiskDriverKey[];
+  const weightedTotal = keys.reduce((sum, key) => sum + pressure[key] * RISK_DRIVER_WEIGHTS[key], 0);
+
+  const drivers = keys
+    .map((key) => ({
+      key,
+      label: RISK_DRIVER_LABELS[key],
+      weight: RISK_DRIVER_WEIGHTS[key],
+      pressure: round(pressure[key], 3),
+      contribution: weightedTotal === 0 ? 0 : round((totalRisk * pressure[key] * RISK_DRIVER_WEIGHTS[key]) / weightedTotal, 1),
+      detail: riskDriverDetail(entity, key)
+    }))
+    .sort((a, b) => b.contribution - a.contribution || a.key.localeCompare(b.key));
+
+  // Rounding can leave a tenth of a point unexplained; assign it to the
+  // largest driver so the parts add up to the whole exactly.
+  const explained = round(drivers.reduce((sum, driver) => sum + driver.contribution, 0), 1);
+  const residual = round(totalRisk - explained, 1);
+  if (residual !== 0 && drivers[0]) {
+    drivers[0].contribution = round(clamp(drivers[0].contribution + residual, 0, 100), 1);
+  }
+
+  const [top, second] = drivers;
+  const band = riskBandLabel(totalRisk);
+
+  return riskBreakdownSchema.parse({
+    entityId: entity.id,
+    name: entity.name,
+    status: entity.status,
+    totalRisk,
+    band,
+    drivers,
+    recoveryHeadroom: round(100 - totalRisk, 1),
+    summary: `${entity.name} carries a ${band} extinction-risk index of ${totalRisk}/100. ${top?.label ?? 'Status'} contributes the most (${top?.contribution ?? 0} points)${second ? `, followed by ${second.label.toLowerCase()} (${second.contribution} points)` : ''}. Lowering those pressures moves the modelled index the most.`
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Ecosystem timeline                                                         */
+/* -------------------------------------------------------------------------- */
+
+/** One species' state in an epoch. Pure in (entity, index, periods). */
+function epochState(entity: CatalogEntity, index: number, periods: number) {
+  const rng = createRng(hashSeed(`${entity.id}:epoch`));
+  const phase = rng() * Math.PI * 2;
+  const cycles = 0.8 + rng() * 1.4;
+  const amplitude = 5 + rng() * 7;
+  const t = periods <= 1 ? 0 : index / (periods - 1);
+  const wave = Math.sin(phase + t * Math.PI * 2 * cycles);
+  const secondary = Math.cos(phase * 1.7 + t * Math.PI * 3);
+  const trend = entity.metrics.populationTrend ?? 0;
+
+  return {
+    population: clamp(52 + wave * amplitude + (trend / 6) * t * 14 + secondary * 3),
+    habitat: clamp((entity.metrics.habitatHealth ?? 50) + wave * 5 + secondary * 2 + (trend / 10) * t * 5),
+    risk: clamp((entity.metrics.extinctionRisk ?? 50) + (1 - wave) * 6 - (trend / 10) * t * 6),
+    diversity: clamp((entity.metrics.geneticDiversity ?? 50) + Math.cos(phase + t * Math.PI * 2) * 4)
+  };
+}
+
+function average(values: number[]): number {
+  return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+/**
+ * A deterministic multi-epoch projection of the whole atlas. Each point is an
+ * aggregate snapshot: the scrubber in the client moves across these epochs.
+ */
+export function ecosystemTimeline(periods = 24): EcosystemTimeline {
+  if (!Number.isInteger(periods) || periods < 2 || periods > 48) {
+    throw new ApiError('periods must be an integer between 2 and 48', 400, 'INVALID_PERIODS');
+  }
+
+  const label = (index: number) => `T-${periods - 1 - index}`;
+  const states = ENTITIES.map((entity) => Array.from({ length: periods }, (_, index) => epochState(entity, index, periods)));
+
+  const points: EcosystemPoint[] = Array.from({ length: periods }, (_, index) => {
+    const epoch = states.map((series) => series[index] as ReturnType<typeof epochState>);
+    const endangeredCount = epoch.filter((state) => state.risk >= 75).length;
+
+    const events: EcosystemPoint['events'] = [];
+    if (index > 0) {
+      const moves = ENTITIES.map((entity, entityIndex) => {
+        const current = states[entityIndex]?.[index];
+        const previous = states[entityIndex]?.[index - 1];
+        const delta = (current?.population ?? 0) - (previous?.population ?? 0);
+        return { entity, current, delta };
+      })
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+        .slice(0, 2);
+
+      for (const move of moves) {
+        const kind: EcosystemPoint['events'][number]['kind'] =
+          move.delta >= 0
+            ? (move.current?.population ?? 0) >= 60
+              ? 'boom'
+              : 'recovery'
+            : (move.current?.risk ?? 0) >= 65
+              ? 'decline'
+              : 'bust';
+        events.push({
+          kind,
+          entityId: move.entity.id,
+          entityName: move.entity.name,
+          detail: `${move.delta >= 0 ? 'Up' : 'Down'} ${Math.abs(round(move.delta))} population index points from ${label(index - 1)}.`
+        });
+      }
+    }
+
+    return {
+      index,
+      label: label(index),
+      populationIndex: round(average(epoch.map((state) => state.population))),
+      habitatIndex: round(average(epoch.map((state) => state.habitat))),
+      riskIndex: round(average(epoch.map((state) => state.risk))),
+      diversityIndex: round(average(epoch.map((state) => state.diversity))),
+      endangeredCount,
+      events
+    };
+  });
+
+  const window = Math.max(1, Math.round(periods / 4));
+  const firstRisk = average(points.slice(0, window).map((point) => point.riskIndex));
+  const lastRisk = average(points.slice(-window).map((point) => point.riskIndex));
+  const trend = lastRisk < firstRisk - 2 ? 'recovering' : lastRisk > firstRisk + 2 ? 'declining' : 'stable';
+
+  return ecosystemTimelineSchema.parse({
+    periods,
+    trend,
+    averageRisk: round(average(points.map((point) => point.riskIndex))),
+    points
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Field report                                                               */
+/* -------------------------------------------------------------------------- */
+
+function reportMetricValue(metric: CatalogMetric, value: number): string {
+  if (metric.format === 'percent') return `${round(value)}${metric.unit}`;
+  if (metric.format === 'compact') {
+    return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  }
+  return `${round(value)}${metric.unit ? ` ${metric.unit}` : ''}`;
+}
+
+function markdownTable(headers: string[], rows: string[][]): string {
+  const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
+  return [line(headers), line(headers.map(() => '---')), ...rows.map(line)].join('\n');
+}
+
+/**
+ * A portable field report for one species: identity, metrics, risk
+ * explanation, history, stewardship priority, and provenance. Delivered as
+ * Markdown for people and JSON for pipelines.
+ */
+export function speciesFieldReport(id: string, format: ReportFormat = 'markdown'): FieldReport {
+  const detail = getEntityDetail(id);
+  const entity = detail.entity;
+  const breakdown = riskBreakdown(entity.id);
+  const priority = priorityReport().items.find((item) => item.id === entity.id);
+  const generatedAt = new Date().toISOString();
+
+  const action = ACTIONS.find((candidate) => candidate.id === priority?.actionId);
+
+  if (format === 'json') {
+    const payload = {
+      generatedAt,
+      entity,
+      riskScore: detail.riskScore,
+      riskBreakdown: breakdown,
+      priority: priority ?? null,
+      suggestedAction: action ?? null,
+      history: detail.history,
+      related: detail.related.map((related) => ({ id: related.id, name: related.name, status: related.status })),
+      provenance:
+        'Illustrative modelled values from BioSphere\'s deterministic living atlas. Not field observations, population estimates, or validated conservation recommendations.'
+    };
+    return fieldReportSchema.parse({
+      entityId: entity.id,
+      name: entity.name,
+      format,
+      filename: `${entity.id}-field-report.json`,
+      contentType: 'application/json; charset=utf-8',
+      content: `${JSON.stringify(payload, null, 2)}\n`,
+      generatedAt
+    });
+  }
+
+  const sections = [
+    `# BioSphere field report — ${entity.name}`,
+    '',
+    `> Generated ${generatedAt} from the deterministic living atlas.`,
+    '> Illustrative modelled values, not field observations or a census.',
+    '',
+    '## Identity',
+    '',
+    `- **Taxon:** ${entity.category}`,
+    `- **Region:** ${entity.region}`,
+    `- **Conservation status:** ${entity.status}`,
+    `- **Seed fingerprint:** \`${entity.id}\``,
+    `- **Tags:** ${entity.tags.map((tag) => `#${tag}`).join(' ') || 'none'}`,
+    '',
+    entity.summary,
+    '',
+    '## Ecological metrics',
+    '',
+    markdownTable(
+      ['Metric', 'Value', 'Direction'],
+      METRICS.map((metric) => [
+        metric.label,
+        reportMetricValue(metric, entity.metrics[metric.key] ?? 0),
+        metric.higherIsBetter ? 'higher is better' : 'lower is better'
+      ])
+    ),
+    '',
+    '## Extinction-risk explanation',
+    '',
+    `Risk index: **${breakdown.totalRisk}/100** (${breakdown.band}). Recovery headroom: ${breakdown.recoveryHeadroom} points.`,
+    '',
+    markdownTable(
+      ['Driver', 'Weight', 'Contribution', 'Why'],
+      breakdown.drivers.map((driver) => [
+        driver.label,
+        `${Math.round(driver.weight * 100)}%`,
+        `${driver.contribution} pts`,
+        driver.detail
+      ])
+    ),
+    '',
+    breakdown.summary,
+    '',
+    '## Twelve-epoch history (habitat health)',
+    '',
+    detail.history.map((point) => `\`${point.period}\` ${point.value}`).join(' · '),
+    '',
+    '## Stewardship priority',
+    '',
+    priority
+      ? [
+          `Priority score: **${priority.priorityScore}/100** (portfolio average ${priorityReport().averagePriority}).`,
+          '',
+          `Top drivers: ${priority.drivers.join('; ')}.`,
+          '',
+          `Suggested intervention: **${action?.label ?? priority.actionId}**${action ? ` — ${action.description}` : ''}`
+        ].join('\n')
+      : 'No priority entry is available for this species.',
+    '',
+    '## Related species',
+    '',
+    ...detail.related.map((related) => `- ${related.name} (${related.category}, ${related.status})`),
+    '',
+    '## Provenance',
+    '',
+    'Every value is a pure function of the seed fingerprint above. The bundled catalogue is illustrative: it is not current field data, a population estimate, or an IUCN assessment. Confirm against primary sources before acting.',
+    ''
+  ];
+
+  return fieldReportSchema.parse({
+    entityId: entity.id,
+    name: entity.name,
+    format,
+    filename: `${entity.id}-field-report.md`,
+    contentType: 'text/markdown; charset=utf-8',
+    content: sections.join('\n'),
+    generatedAt
   });
 }
 

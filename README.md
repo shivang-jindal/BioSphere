@@ -91,6 +91,9 @@ Some sections below describe the original product vision and aspirational capabi
 21. **Priority triage** — a weighted 0–100 score across extinction risk, habitat health, genetic diversity, population trend, and range shift, with the top drivers and a suggested intervention; the atlas can sort by it.
 22. **Field plan lifecycle** — inspect, rename, re-scope, export, and prune plans and their saved runs; reopen any simulation run in the lab with its study seed.
 23. **Occurrence quality report** — per-page dataset, basis-of-record, year, and GBIF flag facets, a basis-of-record search filter, and CSV/JSON export.
+24. **Extinction-risk explanation** — every species' risk index is decomposed into weighted drivers (status baseline, habitat, genetics, trend, range) whose contributions sum exactly to the reported total; the dossier shows the stacked attribution and a plain-language summary.
+25. **Ecosystem timeline scrubber** — a deterministic multi-epoch projection of the whole atlas with population, habitat, risk, and diversity indices, endangered counts, and per-epoch notable events; scrub, step, or play it on the overview.
+26. **Field report export** — one species rendered as a portable Markdown or JSON report: identity, metrics, risk explanation, 12-epoch history, stewardship priority, related species, and provenance.
 
 ---
 
@@ -139,8 +142,11 @@ All endpoints are under `/api/v1` and validate input with Zod.
 | `GET` | `/api/v1/capabilities` | Categories, regions, metrics, actions |
 | `GET` | `/api/v1/catalog` | Search and filter species |
 | `GET` | `/api/v1/catalog/:id` | Detail with history and related species |
+| `GET` | `/api/v1/catalog/:id/risk-breakdown` | Weighted drivers that explain the extinction-risk index |
+| `GET` | `/api/v1/catalog/:id/report` | Field report as Markdown (`?format=json` for pipelines) |
 | `GET` | `/api/v1/analytics/summary` | Portfolio analytics |
 | `GET` | `/api/v1/analytics/priorities` | Weighted conservation triage with drivers |
+| `GET` | `/api/v1/ecosystem/timeline` | Deterministic multi-epoch biosphere projection (`?periods=2..48`) |
 | `POST` | `/api/v1/simulate` | Run a deterministic intervention |
 | `POST` | `/api/v1/ai/chat` | Field-ecologist reply plus actions |
 | `POST` | `/api/v1/share-links` | Encode a shareable view |
@@ -188,9 +194,10 @@ port; the engine has no I/O and can be imported anywhere.
 ## Testing
 
 The suite covers deterministic generation, filtering, pagination, risk scoring,
-priority triage, occurrence summaries and GBIF query forwarding, field-plan
-lifecycle and disk persistence, simulation bounds, share-link round-trips,
-assistant intents, validation, and every public endpoint:
+risk attribution, ecosystem timelines, field reports, priority triage,
+occurrence summaries and GBIF query forwarding, field-plan lifecycle and disk
+persistence, simulation bounds, share-link round-trips, assistant intents,
+validation, and every public endpoint:
 
 ```bash
 npm test

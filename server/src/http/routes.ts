@@ -5,9 +5,13 @@ import {
   BASIS_OF_RECORD_VALUES,
   chatRequestSchema,
   catalogQuerySchema,
+  reportQuerySchema,
   shareLinkSchema,
   simulationRequestSchema,
-  type CatalogQuery
+  timelineQuerySchema,
+  type CatalogQuery,
+  type ReportQuery,
+  type TimelineQuery
 } from '@biosphere/shared';
 
 import { asyncHandler, requireAuthenticated, validateBody, validateQuery } from './middleware.js';
@@ -17,18 +21,25 @@ import {
   analyticsSummary,
   capabilities,
   decodeShareLink,
+  ecosystemTimeline,
   encodeShareLink,
   getEntityDetail,
   listEntities,
   priorityReport,
   respondToChat,
-  simulate
+  riskBreakdown,
+  simulate,
+  speciesFieldReport
 } from '../domain/engine.js';
 
 export const apiRouter = Router();
 
+function validatedQueryOf<T>(req: Request): T {
+  return (req as Request & { validatedQuery: T }).validatedQuery;
+}
+
 function queryOf(req: Request): CatalogQuery {
-  return (req as Request & { validatedQuery: CatalogQuery }).validatedQuery;
+  return validatedQueryOf<CatalogQuery>(req);
 }
 
 apiRouter.get('/v1/version', (_req, res) => {
@@ -51,12 +62,35 @@ apiRouter.get('/v1/catalog/:id', (req, res, next) => {
   }
 });
 
+apiRouter.get('/v1/catalog/:id/risk-breakdown', (req, res, next) => {
+  try {
+    res.json(riskBreakdown(req.params.id ?? ''));
+  } catch (error) {
+    next(error);
+  }
+});
+
+apiRouter.get('/v1/catalog/:id/report', validateQuery(reportQuerySchema), (req, res, next) => {
+  try {
+    const report = speciesFieldReport(req.params.id ?? '', validatedQueryOf<ReportQuery>(req).format);
+    res.setHeader('content-type', report.contentType);
+    res.setHeader('content-disposition', `attachment; filename="${report.filename}"`);
+    res.send(report.content);
+  } catch (error) {
+    next(error);
+  }
+});
+
 apiRouter.get('/v1/analytics/summary', (_req, res) => {
   res.json(analyticsSummary());
 });
 
 apiRouter.get('/v1/analytics/priorities', (_req, res) => {
   res.json(priorityReport());
+});
+
+apiRouter.get('/v1/ecosystem/timeline', validateQuery(timelineQuerySchema), (req, res) => {
+  res.json(ecosystemTimeline(validatedQueryOf<TimelineQuery>(req).periods));
 });
 
 const occurrenceInput = z.object({ name: z.string().trim().min(2).max(120), minLatitude: z.number().min(-90).max(90), maxLatitude: z.number().min(-90).max(90), minLongitude: z.number().min(-180).max(180), maxLongitude: z.number().min(-180).max(180), yearFrom: z.number().int().min(1800).max(new Date().getUTCFullYear()).optional(), yearTo: z.number().int().min(1800).max(new Date().getUTCFullYear()).optional(), basisOfRecord: z.enum(BASIS_OF_RECORD_VALUES).optional(), offset: z.number().int().min(0).max(100_000).default(0), projectId: z.string().uuid().optional() }).refine((value) => value.minLatitude < value.maxLatitude && value.minLongitude < value.maxLongitude && (value.yearFrom === undefined || value.yearTo === undefined || value.yearFrom <= value.yearTo), 'Bounds and year range must be ordered.');

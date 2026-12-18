@@ -49,6 +49,26 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   return parse<T>(response);
 }
 
+/** Fetch a text payload (Markdown report, CSV export) with the same error shape as JSON calls. */
+export async function apiText(path: string, accept = 'text/markdown, text/plain;q=0.9, */*;q=0.5'): Promise<string> {
+  const response = await fetch(`${BASE}${path}`, {
+    credentials: 'include',
+    headers: { accept }
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    let message = `Request failed with ${response.status}`;
+    try {
+      const payload = JSON.parse(text) as { error?: { message?: string } };
+      if (payload.error?.message) message = payload.error.message;
+    } catch {
+      // The error body was not JSON; keep the status message.
+    }
+    throw new ApiError(message, response.status);
+  }
+  return text;
+}
+
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     method: 'PATCH',

@@ -93,6 +93,10 @@ export function downloadCsv(
   downloadBlob(filename, new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
 }
 
+export function downloadText(filename: string, text: string, mime = 'text/plain;charset=utf-8'): void {
+  downloadBlob(filename, new Blob([text], { type: mime }));
+}
+
 function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

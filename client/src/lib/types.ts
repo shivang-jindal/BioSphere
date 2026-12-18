@@ -2,9 +2,11 @@ import type {
   AnalyticsSummary,
   CatalogEntity,
   ChatResponse,
+  EcosystemTimeline,
   EntityDetail,
   PriorityEntry,
   PriorityReport,
+  RiskBreakdown,
   SimulationResult,
   SimulationAction,
   CatalogMetric
@@ -54,4 +56,14 @@ export interface HealthResponse {
   timestamp: string;
 }
 
-export type { AnalyticsSummary, CatalogEntity, ChatResponse, EntityDetail, PriorityEntry, PriorityReport, SimulationResult };
+export type {
+  AnalyticsSummary,
+  CatalogEntity,
+  ChatResponse,
+  EcosystemTimeline,
+  EntityDetail,
+  PriorityEntry,
+  PriorityReport,
+  RiskBreakdown,
+  SimulationResult
+};

@@ -94,6 +94,53 @@ describe('catalogue API', () => {
   });
 });
 
+describe('risk explanations, timeline and reports', () => {
+  it('explains a species risk breakdown', async () => {
+    const response = await request(app).get(`/api/v1/catalog/${first.id}/risk-breakdown`).expect(200);
+    expect(response.body.entityId).toBe(first.id);
+    expect(response.body.drivers).toHaveLength(5);
+    const sum = response.body.drivers.reduce(
+      (total: number, driver: { contribution: number }) => total + driver.contribution,
+      0
+    );
+    expect(sum).toBeCloseTo(response.body.totalRisk, 5);
+  });
+
+  it('returns a typed 404 for an unknown breakdown', async () => {
+    const response = await request(app).get('/api/v1/catalog/nope/risk-breakdown').expect(404);
+    expect(response.body.error.code).toBe('ENTITY_NOT_FOUND');
+  });
+
+  it('projects the ecosystem timeline over a bounded window', async () => {
+    const response = await request(app).get('/api/v1/ecosystem/timeline?periods=10').expect(200);
+    expect(response.body.periods).toBe(10);
+    expect(response.body.points).toHaveLength(10);
+    expect(response.body.points.at(-1).label).toBe('T-0');
+
+    const defaults = await request(app).get('/api/v1/ecosystem/timeline').expect(200);
+    expect(defaults.body.points).toHaveLength(24);
+
+    const invalid = await request(app).get('/api/v1/ecosystem/timeline?periods=1').expect(400);
+    expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('serves a downloadable field report', async () => {
+    const response = await request(app).get(`/api/v1/catalog/${first.id}/report`).expect(200);
+    expect(response.headers['content-type']).toContain('text/markdown');
+    expect(response.headers['content-disposition']).toContain(`${first.id}-field-report.md`);
+    expect(response.text).toContain('# BioSphere field report');
+
+    const json = await request(app).get(`/api/v1/catalog/${first.id}/report?format=json`).expect(200);
+    expect(json.headers['content-type']).toContain('application/json');
+    expect(json.body.entity.id).toBe(first.id);
+
+    const invalid = await request(app).get(`/api/v1/catalog/${first.id}/report?format=pdf`).expect(400);
+    expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+
+    await request(app).get('/api/v1/catalog/nope/report').expect(404);
+  });
+});
+
 describe('simulation API', () => {
   const body = {
     action: ACTIONS[1]?.id ?? ACTIONS[0]?.id ?? 'habitat_loss',
