@@ -1,12 +1,12 @@
-/**
+﻿/**
  * BioSphere design tokens.
  *
  * One restrained accent (brand green) for identity and focus, plus a small
  * semantic set for status and charts. Every state is also expressed in text or
  * an icon so colour is never the only carrier of meaning.
  *
- * Type scale: 3xs (10px micro labels) · 2xs (11px meta) · xs (12px) · sm (14px
- * body) · base (16px) · lg/xl/2xl/3xl for headings.
+ * Type scale: 3xs (10px micro labels) Â· 2xs (11px meta) Â· xs (12px) Â· sm (14px
+ * body) Â· base (16px) Â· lg/xl/2xl/3xl for headings.
  * Spacing follows Tailwind's 4px scale (1 = 4px); cards share `--radius-card`.
  */
 
@@ -92,6 +92,7 @@
   h2,
   h3,
   h4 {
+    font-family: var(--font-display);
     margin: 0;
     font-weight: 600;
     letter-spacing: -0.025em;
