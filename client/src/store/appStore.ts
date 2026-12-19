@@ -4,6 +4,13 @@ import { persist } from 'zustand/middleware';
 export type SortOrder = 'name' | 'risk' | 'priority';
 export type Density = 'comfortable' | 'compact';
 
+export const SORT_ORDERS: readonly SortOrder[] = ['name', 'risk', 'priority'];
+
+/** Coerce any URL or select value to a supported sort, falling back to name. */
+export function toSortOrder(value: unknown): SortOrder {
+  return SORT_ORDERS.includes(value as SortOrder) ? (value as SortOrder) : 'name';
+}
+
 export interface CatalogFilters {
   q: string;
   category: string;

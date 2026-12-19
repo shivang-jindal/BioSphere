@@ -10,13 +10,27 @@ export class ApiError extends Error {
   }
 }
 
+interface ErrorPayload {
+  error?: { message?: string; issues?: Array<{ message?: string }> };
+}
+
 async function parse<T>(response: Response): Promise<T> {
   const text = await response.text();
-  const payload = text ? JSON.parse(text) : null;
+  // A proxy or crash page can return HTML with an error status; never let a
+  // JSON parse failure mask the real HTTP status.
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
   if (!response.ok) {
+    const error = (payload as ErrorPayload | null)?.error;
     const message =
-      payload?.error?.message ??
-      (Array.isArray(payload?.error?.issues) && payload.error.issues[0]?.message) ??
+      error?.message ??
+      (Array.isArray(error?.issues) ? error.issues[0]?.message : undefined) ??
       `Request failed with ${response.status}`;
     throw new ApiError(message, response.status);
   }

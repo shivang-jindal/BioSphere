@@ -33,7 +33,7 @@ import { apiGet, apiPost, buildQuery } from '../lib/api';
 import { copyText, cx, downloadJson, formatNumber, riskBand } from '../lib/format';
 import { riskScoreFor } from '../lib/generate';
 import type { CatalogResponse, ShareLinkResponse } from '../lib/types';
-import { useAppStore } from '../store/appStore';
+import { toSortOrder, useAppStore } from '../store/appStore';
 
 const PAGE_SIZE = 12;
 
@@ -71,12 +71,7 @@ export function CatalogPage() {
       category: validValue(searchParams.get('category'), CATEGORIES),
       region: validValue(searchParams.get('region'), REGIONS),
       status: validValue(searchParams.get('status'), STATUSES),
-      sort:
-        searchParams.get('sort') === 'risk'
-          ? ('risk' as const)
-          : searchParams.get('sort') === 'priority'
-            ? ('priority' as const)
-            : ('name' as const)
+      sort: toSortOrder(searchParams.get('sort'))
     };
     if (next.q || next.category || next.region || next.status || next.sort !== 'name') setFilters(next);
     const requestedPage = Number(searchParams.get('page') ?? '1');
@@ -312,7 +307,7 @@ export function CatalogPage() {
               <select
                 id="filter-sort"
                 value={filters.sort}
-                onChange={(event) => updateFilter({ sort: event.target.value === 'risk' ? 'risk' : 'name' })}
+                onChange={(event) => updateFilter({ sort: toSortOrder(event.target.value) })}
                 className="select"
               >
                 <option value="name">A → Z</option>
