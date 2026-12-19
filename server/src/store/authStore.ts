@@ -45,7 +45,8 @@ interface StoreFile {
 
 const STORE_PATH =
   process.env.AUTH_FILE ?? fileURLToPath(new URL('../../../.data/auth.json', import.meta.url));
-const EMPTY: StoreFile = { version: 1, users: [], sessions: [] };
+/** A fresh empty document per read: `update` mutates the state it is given. */
+const emptyStore = (): StoreFile => ({ version: 1, users: [], sessions: [] });
 
 /** Drop sessions that expired long ago so the document stays bounded. */
 const SESSION_RETENTION_DAYS = 30;
@@ -75,7 +76,7 @@ export class AuthStore {
       }
       throw new Error('Auth file has an unsupported format');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return EMPTY;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyStore();
       throw error;
     }
   }

@@ -12,7 +12,8 @@ export interface StudyProject {
 }
 interface StoreFile { version: 1; projects: StudyProject[] }
 const STORE_PATH = process.env.WORKSPACE_FILE ?? fileURLToPath(new URL('../../../.data/workspaces.json', import.meta.url));
-const EMPTY: StoreFile = { version: 1, projects: [] };
+/** A fresh empty document per read: `update` mutates the state it is given. */
+const emptyStore = (): StoreFile => ({ version: 1, projects: [] });
 
 export class WorkspaceStore {
   private queue: Promise<unknown> = Promise.resolve();
@@ -27,7 +28,7 @@ export class WorkspaceStore {
           (data as StoreFile).version === 1 && Array.isArray((data as StoreFile).projects)) return data as StoreFile;
       throw new Error('Workspace file has an unsupported format');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return EMPTY;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyStore();
       throw error;
     }
   }

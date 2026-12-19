@@ -49,4 +49,19 @@ describe('workspace disk persistence', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('does not resurrect projects after the store file disappears', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'biosphere-workspace-'));
+    const file = join(directory, 'workspace.json');
+    try {
+      const store = new WorkspaceStore(file, false);
+      await store.create({ name: 'Transient plan', seed: 'seed-9', notes: '' });
+      await rm(file, { force: true });
+
+      const reopened = new WorkspaceStore(file, false);
+      expect(await reopened.list()).toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });
