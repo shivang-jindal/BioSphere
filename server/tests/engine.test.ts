@@ -10,6 +10,7 @@ import {
   entityDetailSchema,
   fieldReportSchema,
   priorityReportSchema,
+  regionHotspotReportSchema,
   riskBreakdownSchema,
   simulationResultSchema
 } from '@biosphere/shared';
@@ -25,6 +26,7 @@ import {
   listEntities,
   priorityReport,
   priorityScore,
+  regionHotspots,
   respondToChat,
   riskBreakdown,
   riskScore,
@@ -306,5 +308,27 @@ describe('assistant', () => {
     const reply = respondToChat({ message: 'hello', model: 'biosphere-1' });
     expect(reply.message).toContain('BioSphere');
     expect(reply.conversationId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe('regional hotspots', () => {
+  it('accounts for every species exactly once across ranked regions', () => {
+    const report = regionHotspots();
+    expect(regionHotspotReportSchema.safeParse(report).success).toBe(true);
+    expect(report.total).toBe(report.regions.length);
+    expect(report.total).toBeGreaterThan(0);
+    expect(report.regions.reduce((sum, row) => sum + row.speciesCount, 0)).toBe(ENTITIES.length);
+    expect(report.regions[0]?.region).toBe(report.hottest);
+
+    const risks = report.regions.map((row) => row.averageRisk);
+    expect(risks).toEqual([...risks].sort((a, b) => b - a));
+    for (const row of report.regions) {
+      expect(row.topSpecies).not.toBeNull();
+      expect(row.endangeredCount).toBeLessThanOrEqual(row.speciesCount);
+    }
+  });
+
+  it('is deterministic across calls', () => {
+    expect(regionHotspots()).toEqual(regionHotspots());
   });
 });

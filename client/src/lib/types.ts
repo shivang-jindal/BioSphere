@@ -6,6 +6,7 @@ import type {
   EntityDetail,
   PriorityEntry,
   PriorityReport,
+  RegionHotspotReport,
   RiskBreakdown,
   SimulationResult,
   SimulationAction,
@@ -64,6 +65,7 @@ export type {
   EntityDetail,
   PriorityEntry,
   PriorityReport,
+  RegionHotspotReport,
   RiskBreakdown,
   SimulationResult
 };

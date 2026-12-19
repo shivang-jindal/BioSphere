@@ -155,6 +155,29 @@ export const priorityReportSchema = z.object({
   items: z.array(priorityEntrySchema)
 });
 
+/** One region's aggregate pressure across the species tracked there. */
+export const regionHotspotSchema = z.object({
+  region: z.enum(REGIONS),
+  speciesCount: z.number().int().nonnegative(),
+  endangeredCount: z.number().int().nonnegative(),
+  averageRisk: z.number().min(0).max(100),
+  averagePriority: z.number().min(0).max(100),
+  topSpecies: z
+    .object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      priorityScore: z.number().min(0).max(100)
+    })
+    .nullable()
+});
+
+export const regionHotspotReportSchema = z.object({
+  total: z.number().int().nonnegative(),
+  /** The region with the highest average risk, or null when nothing is tracked. */
+  hottest: z.enum(REGIONS).nullable(),
+  regions: z.array(regionHotspotSchema)
+});
+
 /* -------------------------------------------------------------------------- */
 /* Risk explanation, ecosystem timeline, field report                          */
 /* -------------------------------------------------------------------------- */
@@ -243,6 +266,8 @@ export type FieldReport = z.infer<typeof fieldReportSchema>;
 
 export type PriorityEntry = z.infer<typeof priorityEntrySchema>;
 export type PriorityReport = z.infer<typeof priorityReportSchema>;
+export type RegionHotspot = z.infer<typeof regionHotspotSchema>;
+export type RegionHotspotReport = z.infer<typeof regionHotspotReportSchema>;
 export type GoogleSignIn = z.infer<typeof googleSignInSchema>;
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 export type AuthSession = z.infer<typeof authSessionSchema>;

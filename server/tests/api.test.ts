@@ -85,6 +85,15 @@ describe('catalogue API', () => {
     expect(response.body.items[0].actionId).toEqual(expect.any(String));
   });
 
+  it('aggregates regional pressure hotspots', async () => {
+    const response = await request(app).get('/api/v1/analytics/regions').expect(200);
+    expect(response.body.regions.length).toBeGreaterThan(0);
+    expect(response.body.hottest).toBe(response.body.regions[0].region);
+    expect(response.body.regions[0].averageRisk).toBeGreaterThanOrEqual(
+      response.body.regions[response.body.regions.length - 1].averageRisk
+    );
+  });
+
   it('sorts the catalogue by priority', async () => {
     const response = await request(app).get('/api/v1/catalog?sort=priority&pageSize=100').expect(200);
     const priorities = await request(app).get('/api/v1/analytics/priorities').expect(200);

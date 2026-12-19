@@ -26,6 +26,7 @@ import {
   getEntityDetail,
   listEntities,
   priorityReport,
+  regionHotspots,
   respondToChat,
   riskBreakdown,
   simulate,
@@ -87,6 +88,10 @@ apiRouter.get('/v1/analytics/summary', (_req, res) => {
 
 apiRouter.get('/v1/analytics/priorities', (_req, res) => {
   res.json(priorityReport());
+});
+
+apiRouter.get('/v1/analytics/regions', (_req, res) => {
+  res.json(regionHotspots());
 });
 
 apiRouter.get('/v1/ecosystem/timeline', validateQuery(timelineQuerySchema), (req, res) => {

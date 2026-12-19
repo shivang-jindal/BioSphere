@@ -25,6 +25,7 @@ import {
   entityDetailSchema,
   fieldReportSchema,
   priorityReportSchema,
+  regionHotspotReportSchema,
   riskBreakdownSchema,
   shareLinkSchema,
   simulationResultSchema,
@@ -40,6 +41,7 @@ import {
   type FieldReport,
   type PriorityEntry,
   type PriorityReport,
+  type RegionHotspotReport,
   type ReportFormat,
   type RiskBreakdown,
   type ShareLink,
@@ -285,6 +287,36 @@ export function priorityReport(): PriorityReport {
     total: items.length,
     averagePriority: round(items.reduce((sum, item) => sum + item.priorityScore, 0) / Math.max(1, items.length)),
     items
+  });
+}
+
+/**
+ * Aggregate pressure per region: where extinction risk and triage urgency
+ * concentrate, and which species carries the most there. Regions are ranked
+ * by average risk so the first row is the place to look first.
+ */
+export function regionHotspots(): RegionHotspotReport {
+  const regions = REGIONS.map((region) => {
+    const members = ENTITIES.filter((entity) => entity.region === region);
+    const top = [...members].sort(
+      (a, b) => priorityScore(b) - priorityScore(a) || a.name.localeCompare(b.name)
+    )[0];
+    return {
+      region,
+      speciesCount: members.length,
+      endangeredCount: members.filter((entity) => entity.status === 'endangered').length,
+      averageRisk: round(members.reduce((sum, entity) => sum + riskScore(entity), 0) / Math.max(1, members.length)),
+      averagePriority: round(members.reduce((sum, entity) => sum + priorityScore(entity), 0) / Math.max(1, members.length)),
+      topSpecies: top ? { id: top.id, name: top.name, priorityScore: priorityScore(top) } : null
+    };
+  })
+    .filter((row) => row.speciesCount > 0)
+    .sort((a, b) => b.averageRisk - a.averageRisk || b.averagePriority - a.averagePriority || a.region.localeCompare(b.region));
+
+  return regionHotspotReportSchema.parse({
+    total: regions.length,
+    hottest: regions[0]?.region ?? null,
+    regions
   });
 }
 

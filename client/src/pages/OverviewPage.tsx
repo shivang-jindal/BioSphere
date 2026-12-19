@@ -27,9 +27,9 @@ import { WorldCard } from '../components/WorldCard';
 import { useToast } from '../components/Toast';
 import { ErrorNote, Panel, SectionHeading, Spinner, StatCard, StatusBadge } from '../components/ui';
 import { apiGet, buildQuery } from '../lib/api';
-import { cx, formatNumber } from '../lib/format';
+import { cx, formatNumber, riskBand } from '../lib/format';
 import { riskScoreFor } from '../lib/generate';
-import type { AnalyticsSummary, CatalogResponse, PriorityReport, ShareLinkPayload } from '../lib/types';
+import type { AnalyticsSummary, CatalogResponse, PriorityReport, RegionHotspotReport, ShareLinkPayload } from '../lib/types';
 import { useAppStore } from '../store/appStore';
 
 const PIPELINE_ICONS = {
@@ -58,6 +58,11 @@ export function OverviewPage() {
   const priorities = useQuery({
     queryKey: ['analytics', 'priorities'],
     queryFn: () => apiGet<PriorityReport>('/analytics/priorities')
+  });
+
+  const hotspots = useQuery({
+    queryKey: ['analytics', 'regions'],
+    queryFn: () => apiGet<RegionHotspotReport>('/analytics/regions')
   });
 
   const featured = useQuery({
@@ -265,6 +270,57 @@ export function OverviewPage() {
               );
             })}
           </ol>
+        )}
+      </Panel>
+
+      <Panel
+        title="Regional pressure"
+        description="Where extinction risk and triage urgency concentrate across the atlas."
+        actions={
+          hotspots.data?.hottest ? (
+            <span className="chip border-rose-400/30 bg-rose-400/10 text-rose-200">
+              Hottest: {hotspots.data.hottest}
+            </span>
+          ) : undefined
+        }
+      >
+        {hotspots.isPending ? (
+          <Spinner label="Aggregating regions…" />
+        ) : hotspots.isError ? (
+          <ErrorNote message={(hotspots.error as Error).message} onRetry={() => hotspots.refetch()} />
+        ) : (
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {hotspots.data?.regions.map((row) => {
+              const band = riskBand(row.averageRisk);
+              return (
+                <li key={row.region} className="rounded-xl border border-line bg-surface-sunken/50 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold text-ink">{row.region}</span>
+                    <span className={cx('font-mono text-xs font-semibold', band.tone)}>{row.averageRisk}</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/5">
+                    <div
+                      className={cx('h-full rounded-full', band.bar)}
+                      style={{ width: `${Math.max(3, row.averageRisk)}%` }}
+                    />
+                  </div>
+                  <p className="mt-1.5 text-2xs text-ink-faint">
+                    {row.speciesCount} species · {row.endangeredCount} endangered
+                  </p>
+                  {row.topSpecies ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/catalog?entity=${encodeURIComponent(row.topSpecies?.id ?? '')}`)}
+                      className="mt-0.5 block max-w-full truncate text-2xs text-ink-muted transition-colors hover:text-brand-200"
+                      title={`Open ${row.topSpecies.name} (triage ${row.topSpecies.priorityScore})`}
+                    >
+                      Lead: {row.topSpecies.name}
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </Panel>
 

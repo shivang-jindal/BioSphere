@@ -94,6 +94,7 @@ Some sections below describe the original product vision and aspirational capabi
 24. **Extinction-risk explanation** — every species' risk index is decomposed into weighted drivers (status baseline, habitat, genetics, trend, range) whose contributions sum exactly to the reported total; the dossier shows the stacked attribution and a plain-language summary.
 25. **Ecosystem timeline scrubber** — a deterministic multi-epoch projection of the whole atlas with population, habitat, risk, and diversity indices, endangered counts, and per-epoch notable events; scrub, step, or play it on the overview.
 26. **Field report export** — one species rendered as a portable Markdown or JSON report: identity, metrics, risk explanation, 12-epoch history, stewardship priority, related species, and provenance.
+27. **Regional pressure hotspots** — the atlas aggregated per biogeographic region: species count, endangered count, average risk and triage score, and each region's lead species, ranked so the hottest region comes first.
 
 ---
 
@@ -146,6 +147,7 @@ All endpoints are under `/api/v1` and validate input with Zod.
 | `GET` | `/api/v1/catalog/:id/report` | Field report as Markdown (`?format=json` for pipelines) |
 | `GET` | `/api/v1/analytics/summary` | Portfolio analytics |
 | `GET` | `/api/v1/analytics/priorities` | Weighted conservation triage with drivers |
+| `GET` | `/api/v1/analytics/regions` | Regional pressure hotspots ranked by average extinction risk |
 | `GET` | `/api/v1/ecosystem/timeline` | Deterministic multi-epoch biosphere projection (`?periods=2..48`) |
 | `POST` | `/api/v1/simulate` | Run a deterministic intervention |
 | `POST` | `/api/v1/ai/chat` | Field-ecologist reply plus actions |
